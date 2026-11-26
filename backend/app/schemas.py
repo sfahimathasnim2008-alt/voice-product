@@ -27,3 +27,15 @@ class ClassifyResponse(BaseModel):
     location_clue: str | None = None
     confidence: str
     needs_user_confirmation: bool = True
+
+
+class CategoryCount(BaseModel):
+    category: str
+    count: int
+
+
+class DashboardSummaryResponse(BaseModel):
+    total_reports: int
+    by_category: list[CategoryCount]
+    by_status: dict[str, int]
+    recent_reports: list[ReportResponse]
