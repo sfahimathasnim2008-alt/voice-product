@@ -14,6 +14,19 @@ cp .env.example .env
 
 From the repository root, run `uvicorn backend.app.main:app --reload`. Initialize PostgreSQL by applying `database/schema.sql`.
 
+To replace the local database contents with six labeled Chennai demo reports and their status histories, run this from the repository root:
+
+```sh
+psql -d ooruvoice -f database/reset_and_seed.sql
+```
+
+Install dependencies and run the automated API suite from the repository root. The tests exercise the configured `DATABASE_URL` database and clean up the records they create:
+
+```sh
+python -m pip install -r backend/requirements.txt
+python -m pytest backend/tests/test_api.py
+```
+
 Environment variables (in `backend/.env`):
 
 | Variable | Purpose |
