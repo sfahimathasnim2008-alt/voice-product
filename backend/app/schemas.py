@@ -69,3 +69,20 @@ class SuggestedGroup(BaseModel):
 class GroupSuggestionsResponse(BaseModel):
     total_suggestions: int
     suggestions: list[SuggestedGroup]
+
+
+class GroupReviewRequest(BaseModel):
+    title: str = Field(..., min_length=2, max_length=200)
+    category: str = Field(default="other", min_length=2, max_length=64)
+    report_ids: list[str] = Field(..., min_length=2)
+    decision: str = Field(..., description="approved or rejected")
+    reviewed_by: str = Field(default="reviewer", min_length=2, max_length=64)
+
+
+class GroupReviewResponse(BaseModel):
+    group_id: int
+    title: str
+    category: str
+    review_status: str
+    reviewed_by: str
+    linked_report_ids: list[str]
