@@ -3,6 +3,7 @@ from backend.app.db import get_connection
 from backend.app.schemas import (
     GroupReviewRequest,
     GroupReviewResponse,
+    ReviewedGroup,
     GroupSuggestionsResponse,
     ReportResponse,
     SuggestedGroup,
@@ -12,6 +13,24 @@ from backend.app.services.similarity import build_group_suggestions
 router = APIRouter(prefix="/api/groups", tags=["groups"])
 
 ALLOWED_DECISIONS = {"approved", "rejected"}
+
+
+@router.get("", response_model=list[ReviewedGroup])
+def list_reviewed_groups():
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """SELECT g.id, g.title, COALESCE(c.slug, 'other'), g.review_status,
+                          COALESCE(array_agg(l.report_id ORDER BY l.report_id)
+                                   FILTER (WHERE l.report_id IS NOT NULL), ARRAY[]::varchar[])
+                   FROM issue_groups g
+                   LEFT JOIN categories c ON c.id = g.category_id
+                   LEFT JOIN report_group_links l ON l.group_id = g.id
+                   WHERE g.review_status IN ('approved', 'rejected')
+                   GROUP BY g.id, c.slug ORDER BY g.created_at DESC"""
+            )
+            rows = cur.fetchall()
+    return [dict(group_id=r[0], title=r[1], category=r[2], review_status=r[3], linked_report_ids=r[4]) for r in rows]
 
 
 @router.get("/suggestions", response_model=GroupSuggestionsResponse)
@@ -63,7 +82,7 @@ def list_group_suggestions():
 
 @router.post("/review", response_model=GroupReviewResponse, status_code=201)
 def review_group(payload: GroupReviewRequest):
-    decision = payload.decision.strip().lower()
+    decision = payload.decision
     if decision not in ALLOWED_DECISIONS:
         raise HTTPException(
             status_code=400,
@@ -94,8 +113,7 @@ def review_group(payload: GroupReviewRequest):
             cur.execute("SELECT id FROM categories WHERE slug = %s", (payload.category,))
             cat_row = cur.fetchone()
             if not cat_row:
-                cur.execute("SELECT id FROM categories WHERE slug = 'other'")
-                cat_row = cur.fetchone()
+                raise HTTPException(status_code=400, detail="Unknown category slug")
             category_id = cat_row[0] if cat_row else None
 
             cur.execute(

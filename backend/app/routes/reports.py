@@ -1,5 +1,5 @@
 from uuid import uuid4
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from backend.app.db import get_connection
 from backend.app.schemas import (
     ReportCreate,
@@ -101,7 +101,29 @@ def create_report(payload: ReportCreate):
 
 
 @router.get("", response_model=list[ReportResponse])
-def list_reports():
+def list_reports(
+    category: str | None = None,
+    status: str | None = None,
+    language: str | None = None,
+    search: str | None = None,
+):
+    if status is not None and status not in ALLOWED_STATUSES:
+        raise HTTPException(status_code=422, detail=f"Invalid status. Allowed: {sorted(ALLOWED_STATUSES)}")
+    clauses = []
+    params = []
+    if category is not None:
+        clauses.append("c.slug = %s")
+        params.append(category)
+    if status is not None:
+        clauses.append("r.status = %s")
+        params.append(status)
+    if language is not None:
+        clauses.append("r.language = %s")
+        params.append(language)
+    if search is not None:
+        clauses.append("(r.description ILIKE %s OR l.address_text ILIKE %s)")
+        params.extend([f"%{search}%", f"%{search}%"])
+    where_sql = " WHERE " + " AND ".join(clauses) if clauses else ""
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -119,8 +141,8 @@ def list_reports():
                 FROM reports r
                 LEFT JOIN categories c ON r.category_id = c.id
                 LEFT JOIN locations l ON r.location_id = l.id
-                ORDER BY r.created_at DESC
-                """
+                """ + where_sql + " ORDER BY r.created_at DESC",
+                tuple(params),
             )
             rows = cur.fetchall()
 

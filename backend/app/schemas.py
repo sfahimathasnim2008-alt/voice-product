@@ -1,3 +1,4 @@
+from typing import Literal
 from pydantic import BaseModel, Field
 
 
@@ -75,7 +76,7 @@ class GroupReviewRequest(BaseModel):
     title: str = Field(..., min_length=2, max_length=200)
     category: str = Field(default="other", min_length=2, max_length=64)
     report_ids: list[str] = Field(..., min_length=2)
-    decision: str = Field(..., description="approved or rejected")
+    decision: Literal["approved", "rejected"]
     reviewed_by: str = Field(default="reviewer", min_length=2, max_length=64)
 
 
@@ -85,4 +86,12 @@ class GroupReviewResponse(BaseModel):
     category: str
     review_status: str
     reviewed_by: str
+    linked_report_ids: list[str]
+
+
+class ReviewedGroup(BaseModel):
+    group_id: int
+    title: str
+    category: str
+    review_status: str
     linked_report_ids: list[str]

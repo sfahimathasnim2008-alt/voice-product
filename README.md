@@ -1,37 +1,73 @@
-A Voice-Powered Community Civic Reporting Platform.
+# OoruVoice
 
-## About
+OoruVoice is a multilingual civic issue reporting platform for Chennai (Tamil, English, Hindi). The backend uses FastAPI and PostgreSQL. AI classification and transcription return suggestions that people must review; related reports remain pending explicit human review.
 
-OoruVoice is a multilingual, AI-assisted voice-first platform
-that helps people report local civic problems by speaking
-in their preferred language.
+## Backend setup
 
-## Problems We Address
+```sh
+cd backend
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+```
 
-- Road potholes
-- Garbage overflow
-- Water leakage
-- Broken streetlights
-- Blocked drainage
+From the repository root, run `uvicorn backend.app.main:app --reload`. Initialize PostgreSQL by applying `database/schema.sql`.
 
-## Technology Stack
+Environment variables (in `backend/.env`):
 
-- Frontend: HTML, CSS, JavaScript
-- Backend: Python, FastAPI
-- Database: PostgreSQL
-- Speech-to-Text: To be integrated
-- AI: AI-powered issue classification
-- Version Control: Git and GitHub
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string; defaults to local `ooruvoice`. |
+| `CORS_ORIGINS` | Comma-separated allowed frontend origins. |
+| `OPENAI_API_KEY` | Optional OpenAI classifier and Whisper transcription key. |
+| `GEMINI_API_KEY` | Optional Gemini classifier key (used when OpenAI key is absent). |
+| `GROQ_API_KEY` | Optional Whisper-compatible transcription key (used when OpenAI key is absent). |
+| `OPENAI_CLASSIFIER_MODEL` | Optional OpenAI model override; defaults to `gpt-4o-mini`. |
 
-## Main Features
+## API endpoints
 
-- Multilingual voice reporting
-- Speech-to-text conversion
-- AI complaint classification
-- Location confirmation
-- Community reporting dashboard
-- Report tracking
+Base URL: `http://localhost:8000`.
 
-## Project Status
+### Health
 
-Under development.
+```sh
+curl http://localhost:8000/
+curl http://localhost:8000/health
+```
+
+### Reports
+
+```sh
+curl -X POST http://localhost:8000/api/reports -H 'Content-Type: application/json' -d '{"language":"ta","description":"Large pothole near Anna Nagar bus stop","category":"pothole","location_text":"Anna Nagar bus stop","location_confirmed":true}'
+curl 'http://localhost:8000/api/reports?category=water_leakage&status=submitted&language=ta&search=street'
+curl http://localhost:8000/api/reports/RPT-XXXXXXXX
+curl -X POST http://localhost:8000/api/reports/RPT-XXXXXXXX/status -H 'Content-Type: application/json' -d '{"status":"under_review","note":"Assigned for inspection","updated_by":"reviewer"}'
+```
+
+Filters are optional. Valid statuses: `submitted`, `under_review`, `noted`, `resolved`, `closed`.
+
+### AI suggestions
+
+```sh
+curl -X POST http://localhost:8000/api/ai/classify -H 'Content-Type: application/json' -d '{"text":"Water is leaking from a pipe near Marina Road","language":"en"}'
+curl -X POST http://localhost:8000/api/ai/transcribe -F 'file=@recording.webm' -F 'language=ta'
+```
+
+Both AI endpoints require user confirmation before submission. Without a server transcription key, `/api/ai/transcribe` returns HTTP 501; use browser Web Speech API directly.
+
+### Dashboard
+
+```sh
+curl http://localhost:8000/api/dashboard/summary
+```
+
+### Groups
+
+```sh
+curl http://localhost:8000/api/groups/suggestions
+curl -X POST http://localhost:8000/api/groups/review -H 'Content-Type: application/json' -d '{"title":"Water leak near Marina Road","category":"water_leakage","report_ids":["RPT-AAAA1111","RPT-BBBB2222"],"decision":"approved","reviewed_by":"reviewer"}'
+curl http://localhost:8000/api/groups
+```
+
+Group suggestions do not merge reports. A reviewer explicitly approves or rejects them. Dashboard counts and status history reflect PostgreSQL rows.
