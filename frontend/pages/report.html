@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#123b43">
+    <meta name="description" content="Speak or type a local issue to prepare your OoruVoice report.">
+    <title>Report a problem | OoruVoice</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <script src="../js/app.js" defer></script>
+    <script src="../js/voice.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <header class="site-header">
+      <nav class="nav container" aria-label="Main navigation">
+        <a class="brand" href="../index.html" aria-label="OoruVoice home">
+          <span class="brand-mark" aria-hidden="true">O</span>
+          <span>OoruVoice</span>
+        </a>
+        <div class="nav-links">
+          <a href="../index.html">Home</a>
+          <a href="dashboard.html">Dashboard</a>
+          <a href="tracking.html">Track Report</a>
+          <a href="../index.html#how-it-works">How it works</a>
+        </div>
+      </nav>
+    </header>
+
+    <main id="main-content" class="report-main container">
+      <a class="back-link" href="language.html"><span aria-hidden="true">←</span> Change language</a>
+      <section class="report-heading" aria-labelledby="report-title">
+        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Step 2 of 3</p>
+        <div class="report-title-row">
+          <div>
+            <h1 class="report-title" id="report-title">Tell us what’s happening</h1>
+            <p class="report-intro">Speak naturally about the local problem, or type it below. You can review and edit your words before continuing.</p>
+          </div>
+          <div class="selected-language-wrap">
+            <span class="selected-language-label">Your language</span>
+            <span class="selected-language-badge" id="selected-language">Not selected</span>
+            <a class="change-language-link" href="language.html">Change language</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="report-card" aria-label="Voice and text report entry">
+        <div class="recording-panel">
+          <div class="recording-copy">
+            <span class="recording-kicker">Voice reporting</span>
+            <h2>When you’re ready, start speaking</h2>
+            <p>Your browser will ask for microphone permission after you press Start Recording. OoruVoice only starts listening after your click.</p>
+          </div>
+          <div class="microphone-control">
+            <button class="mic-button" id="start-recording" type="button" aria-label="Start recording">
+              <svg class="mic-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false">
+                <rect x="9" y="2.5" width="6" height="12" rx="3"></rect>
+                <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M9 21.5h6"></path>
+              </svg>
+              <span>Start Recording</span>
+            </button>
+            <div class="recording-actions">
+              <button class="button button-secondary small-action" id="stop-recording" type="button" disabled>Stop Recording</button>
+              <button class="button button-outline small-action" id="retry-recording" type="button" disabled>Retry</button>
+            </div>
+          </div>
+          <p class="speech-status" id="speech-status" role="status" aria-live="polite">Choose a language, then press Start Recording. You can also type below.</p>
+        </div>
+
+        <div class="transcription-panel">
+          <label for="live-transcription">Live transcription</label>
+          <textarea id="live-transcription" rows="3" readonly placeholder="Your spoken words will appear here…"></textarea>
+          <p class="field-hint">You can correct the words in the box below before continuing.</p>
+        </div>
+
+        <form id="report-form" class="typing-panel">
+          <label for="report-text">Voice is not available or prefer typing? Type your report here</label>
+          <p class="field-hint">For example: “There is a pothole near the bus stop.”</p>
+          <textarea id="report-text" name="reportText" rows="5" required maxlength="2000" placeholder="Describe the problem and where you noticed it…"></textarea>
+          <div class="form-footer">
+            <span class="field-hint">Up to 2,000 characters</span>
+            <button class="button button-primary next-button" type="submit">Next: Review Report <span aria-hidden="true">→</span></button>
+          </div>
+          <p class="save-error" id="save-error" role="alert" hidden>We couldn’t save your report in this browser. Please try again.</p>
+        </form>
+      </section>
+      <p class="report-honesty-note">Your report stays a draft in this browser until you review it.</p>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-content">
+        <a class="brand footer-brand" href="../index.html"><span class="brand-mark" aria-hidden="true">O</span><span>OoruVoice</span></a>
+        <p>OoruVoice is a community reporting prototype, not an official government portal.</p>
+        <span class="footer-credit">Built for neighbors, with neighbors.</span>
+      </div>
+    </footer>
+  </body>
+</html>

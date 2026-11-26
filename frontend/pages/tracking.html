@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#123b43">
+    <meta name="description" content="Look up the sample status of an OoruVoice community report.">
+    <title>Track a Report | OoruVoice</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <script src="../js/app.js" defer></script>
+    <script src="../js/reports.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <header class="site-header">
+      <nav class="nav container" aria-label="Main navigation">
+        <a class="brand" href="../index.html" aria-label="OoruVoice home">
+          <span class="brand-mark" aria-hidden="true">O</span>
+          <span>OoruVoice</span>
+        </a>
+        <div class="nav-links">
+          <a href="../index.html">Home</a>
+          <a href="dashboard.html">Dashboard</a>
+          <a href="tracking.html" aria-current="page">Track Report</a>
+          <a href="../index.html#how-it-works">How it works</a>
+        </div>
+      </nav>
+    </header>
+
+    <main id="main-content" class="tracking-main container">
+      <div class="sample-banner" role="note"><strong>SAMPLE DEMO DATA</strong> — Status details are examples stored in this browser, not live updates.</div>
+      <section class="tracking-heading" aria-labelledby="tracking-title">
+        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Report follow-up</p>
+        <h1 class="tracking-title" id="tracking-title">Track your report</h1>
+        <p>Enter the Report ID shown after submission, or try a sample ID from the dashboard.</p>
+      </section>
+
+      <section class="tracking-search-card" aria-label="Find a report">
+        <form id="tracking-form">
+          <label for="tracking-report-id">Report ID</label>
+          <div class="tracking-input-row">
+            <input id="tracking-report-id" name="reportId" type="text" required autocomplete="off" placeholder="For example, OV-2026-101">
+            <button class="button button-primary" type="submit">Check Status</button>
+          </div>
+          <p class="tracking-help">Sample IDs you can try: OV-2026-101 or OV-2026-106.</p>
+        </form>
+      </section>
+      <p class="tracking-message" id="tracking-message" role="status" aria-live="polite" hidden></p>
+      <section class="tracking-result" id="tracking-result" aria-live="polite" hidden></section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-content">
+        <a class="brand footer-brand" href="../index.html"><span class="brand-mark" aria-hidden="true">O</span><span>OoruVoice</span></a>
+        <p>OoruVoice is a community reporting prototype, not an official government portal.</p>
+        <span class="footer-credit">Built for neighbors, with neighbors.</span>
+      </div>
+    </footer>
+  </body>
+</html>

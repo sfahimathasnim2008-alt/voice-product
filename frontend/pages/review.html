@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#123b43">
+    <meta name="description" content="Review your community report, choose a category, and confirm its location.">
+    <title>Review your report | OoruVoice</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="../js/app.js" defer></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+    <script src="../js/reports.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <header class="site-header">
+      <nav class="nav container" aria-label="Main navigation">
+        <a class="brand" href="../index.html" aria-label="OoruVoice home">
+          <span class="brand-mark" aria-hidden="true">O</span>
+          <span>OoruVoice</span>
+        </a>
+        <div class="nav-links">
+          <a href="../index.html">Home</a>
+          <a href="dashboard.html">Dashboard</a>
+          <a href="tracking.html">Track Report</a>
+          <a href="../index.html#how-it-works">How it works</a>
+        </div>
+      </nav>
+    </header>
+
+    <main id="main-content" class="review-main container">
+      <a class="back-link" href="report.html"><span aria-hidden="true">←</span> Speak again</a>
+      <section class="review-heading" aria-labelledby="review-title">
+        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Step 3 of 3</p>
+        <h1 class="review-title" id="review-title">Review your report</h1>
+        <p class="review-intro">Check the description, choose the closest issue type, and confirm where it happened.</p>
+      </section>
+
+      <form id="review-form" novalidate>
+        <section class="review-card" aria-labelledby="description-title">
+          <div class="review-card-heading">
+            <span class="review-step-number">01</span>
+            <div>
+              <h2 id="description-title">We understood your report as:</h2>
+              <p>Edit the text if anything needs correcting.</p>
+            </div>
+          </div>
+          <label class="visually-hidden" for="review-description">Report description</label>
+          <textarea id="review-description" name="description" rows="5" maxlength="2000" required placeholder="Your report text will appear here…"></textarea>
+          <p class="review-field-error" id="description-error" role="alert" hidden>Please add a description of the problem.</p>
+          <a class="speak-again-link" href="report.html">Speak again</a>
+        </section>
+
+        <section class="review-card" aria-labelledby="category-title">
+          <div class="review-card-heading">
+            <span class="review-step-number">02</span>
+            <div>
+              <h2 id="category-title">What kind of issue is it?</h2>
+              <p>Choose the category that best describes the problem.</p>
+            </div>
+          </div>
+          <label for="report-category">Issue category <span aria-hidden="true">*</span></label>
+          <select id="report-category" name="category" required>
+            <option value="">Choose a category</option>
+            <option value="Pothole / Road damage">Pothole / Road damage</option>
+            <option value="Garbage accumulation">Garbage accumulation</option>
+            <option value="Water leakage">Water leakage</option>
+            <option value="Electricity / Streetlight">Electricity / Streetlight</option>
+            <option value="Blocked drainage">Blocked drainage</option>
+            <option value="Other">Other</option>
+          </select>
+          <p class="review-field-error" id="category-error" role="alert" hidden>Please choose an issue category.</p>
+        </section>
+
+        <section class="review-card" aria-labelledby="location-title">
+          <div class="review-card-heading">
+            <span class="review-step-number">03</span>
+            <div>
+              <h2 id="location-title">Confirm the location</h2>
+              <p>The map opens over Chennai as a starting view. It does not guess where your issue is.</p>
+            </div>
+          </div>
+          <div class="location-tools">
+            <button class="button button-secondary location-button" id="use-location" type="button">Use My Current Location</button>
+            <p class="location-message" id="location-message" role="status" aria-live="polite">Click the map to place a pin, or choose your current location.</p>
+          </div>
+          <div class="map-frame">
+            <div id="report-map" class="report-map" role="application" aria-label="Map. Click to place the issue location pin."></div>
+            <p class="map-load-error" id="map-load-error" role="status" hidden>The map could not load. Check your internet connection and reload this page.</p>
+          </div>
+          <div class="coordinates-row" id="coordinates-row" hidden>
+            <span class="pin-status-dot" aria-hidden="true"></span>
+            <span>Pin location selected: <strong id="coordinates-text"></strong></span>
+          </div>
+          <label for="report-address">Address or nearby landmark <span aria-hidden="true">*</span></label>
+          <p class="address-guidance">Enter a street, area, or nearby landmark to help someone find the spot. A landmark is not treated as an exact address. Please place the pin as close as you can.</p>
+          <textarea id="report-address" name="address" rows="2" maxlength="300" required placeholder="Street or area, plus a nearby landmark"></textarea>
+          <p class="review-field-error" id="location-error" role="alert" hidden>Please place the map pin and enter an address or landmark.</p>
+        </section>
+
+        <div class="submit-row">
+          <p class="sample-data-note">This is a prototype. Your report is saved as sample data in this browser.</p>
+          <button class="button button-primary submit-report-button" type="submit">Submit Sample Report <span aria-hidden="true">→</span></button>
+        </div>
+        <p class="submit-error" id="submit-error" role="alert" hidden>We couldn’t save the sample report in this browser. Please try again.</p>
+      </form>
+
+      <section class="confirmation-card" id="confirmation-card" aria-labelledby="confirmation-title" hidden>
+        <div class="confirmation-check" aria-hidden="true">✓</div>
+        <p class="eyebrow">Sample report saved</p>
+        <h2 id="confirmation-title">Your report is ready to track</h2>
+        <p>This prototype saved your report in this browser. It has not been sent to a government service.</p>
+        <div class="report-id-box"><span>Sample Report ID</span><strong id="confirmation-id"></strong><span class="sample-status">Submitted (Sample Data)</span></div>
+        <div class="confirmation-links">
+          <a class="button button-primary" href="dashboard.html">View on Dashboard</a>
+          <a class="button button-outline" href="tracking.html">Track Report</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-content">
+        <a class="brand footer-brand" href="../index.html"><span class="brand-mark" aria-hidden="true">O</span><span>OoruVoice</span></a>
+        <p>OoruVoice is a community reporting prototype, not an official government portal.</p>
+        <span class="footer-credit">Built for neighbors, with neighbors.</span>
+      </div>
+    </footer>
+  </body>
+</html>
