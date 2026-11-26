@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.routes.ai import router as ai_router
 from backend.app.routes.dashboard import router as dashboard_router
+from backend.app.routes.groups import router as groups_router
 from backend.app.routes.reports import router as reports_router
 
 load_dotenv()
@@ -29,6 +30,7 @@ app.add_middleware(
 app.include_router(reports_router)
 app.include_router(ai_router)
 app.include_router(dashboard_router)
+app.include_router(groups_router)
 
 
 @app.get("/")

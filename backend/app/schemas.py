@@ -39,3 +39,18 @@ class DashboardSummaryResponse(BaseModel):
     by_category: list[CategoryCount]
     by_status: dict[str, int]
     recent_reports: list[ReportResponse]
+
+
+class SuggestedGroup(BaseModel):
+    suggested_title: str
+    category: str
+    location_overlap: str | None = None
+    similarity_reason: str
+    review_status: str = "suggested"
+    report_ids: list[str]
+    reports: list[ReportResponse]
+
+
+class GroupSuggestionsResponse(BaseModel):
+    total_suggestions: int
+    suggestions: list[SuggestedGroup]
