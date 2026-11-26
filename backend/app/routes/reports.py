@@ -37,6 +37,13 @@ def _fetch_status_history(cur, report_id: str) -> list[StatusUpdateItem]:
 
 @router.post("", response_model=ReportResponse, status_code=201)
 def create_report(payload: ReportCreate):
+    if not payload.location_confirmed:
+        raise HTTPException(status_code=400, detail="Confirm the report location before submitting.")
+    if not payload.description.strip():
+        raise HTTPException(status_code=400, detail="Description cannot be blank.")
+    if not payload.location_text.strip():
+        raise HTTPException(status_code=400, detail="Location text cannot be blank.")
+
     report_id = f"RPT-{uuid4().hex[:8].upper()}"
     status = "submitted"
 

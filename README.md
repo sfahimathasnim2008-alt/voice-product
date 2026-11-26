@@ -20,7 +20,7 @@ To replace the local database contents with six labeled Chennai demo reports and
 psql -d ooruvoice -f database/reset_and_seed.sql
 ```
 
-Install dependencies and run the automated API suite from the repository root. The tests exercise the configured `DATABASE_URL` database and clean up the records they create:
+Install dependencies and run the automated API suite from the repository root. Tests cover health, AI suggestions, categories, report lifecycle and validation errors, group review edge cases, dashboard data, CORS preflight for the configured local origins, and transcription without a key. Database fixtures remove records they create and verify the six `RPT-DEMO-*` seed reports remain:
 
 ```sh
 python -m pip install -r backend/requirements.txt
@@ -47,6 +47,7 @@ Base URL: `http://localhost:8000`.
 ```sh
 curl http://localhost:8000/
 curl http://localhost:8000/health
+curl http://localhost:8000/api/categories
 ```
 
 ### Reports
@@ -59,6 +60,7 @@ curl -X POST http://localhost:8000/api/reports/RPT-XXXXXXXX/status -H 'Content-T
 ```
 
 Filters are optional. Valid statuses: `submitted`, `under_review`, `noted`, `resolved`, `closed`.
+Use `GET /api/categories` to populate category selectors with database values. `POST /api/reports` requires `location_confirmed: true`; blank descriptions or location text and unconfirmed locations are rejected with HTTP 400. Unknown report IDs return 404, and invalid status updates return 400.
 
 ### AI suggestions
 

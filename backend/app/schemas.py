@@ -1,4 +1,3 @@
-from typing import Literal
 from pydantic import BaseModel, Field
 
 
@@ -10,6 +9,13 @@ class ReportCreate(BaseModel):
     latitude: float | None = None
     longitude: float | None = None
     location_confirmed: bool = False
+
+
+class CategoryResponse(BaseModel):
+    id: int
+    slug: str
+    name: str
+    description: str | None = None
 
 
 class StatusUpdateCreate(BaseModel):
@@ -76,7 +82,7 @@ class GroupReviewRequest(BaseModel):
     title: str = Field(..., min_length=2, max_length=200)
     category: str = Field(default="other", min_length=2, max_length=64)
     report_ids: list[str] = Field(..., min_length=2)
-    decision: Literal["approved", "rejected"]
+    decision: str = Field(..., description="approved or rejected")
     reviewed_by: str = Field(default="reviewer", min_length=2, max_length=64)
 
 

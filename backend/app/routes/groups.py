@@ -90,6 +90,8 @@ def review_group(payload: GroupReviewRequest):
         )
 
     unique_report_ids = list(dict.fromkeys(payload.report_ids))
+    if len(unique_report_ids) != len(payload.report_ids):
+        raise HTTPException(status_code=400, detail="Duplicate report_ids are not allowed.")
     if len(unique_report_ids) < 2:
         raise HTTPException(
             status_code=400,
