@@ -11,9 +11,24 @@ class ReportCreate(BaseModel):
     location_confirmed: bool = False
 
 
+class StatusUpdateCreate(BaseModel):
+    status: str = Field(..., min_length=2, max_length=32)
+    note: str | None = Field(default=None, max_length=500)
+    updated_by: str = Field(default="reviewer", min_length=2, max_length=64)
+
+
+class StatusUpdateItem(BaseModel):
+    id: int
+    status: str
+    note: str | None = None
+    updated_by: str
+    updated_at: str
+
+
 class ReportResponse(ReportCreate):
     id: str
     status: str
+    status_history: list[StatusUpdateItem] = []
 
 
 class ClassifyRequest(BaseModel):
