@@ -14,3 +14,16 @@ class ReportCreate(BaseModel):
 class ReportResponse(ReportCreate):
     id: str
     status: str
+
+
+class ClassifyRequest(BaseModel):
+    text: str = Field(..., min_length=2, max_length=2000)
+    language: str = Field(default="en", min_length=2, max_length=32)
+
+
+class ClassifyResponse(BaseModel):
+    suggested_category: str
+    suggested_description: str
+    location_clue: str | None = None
+    confidence: str
+    needs_user_confirmation: bool = True
