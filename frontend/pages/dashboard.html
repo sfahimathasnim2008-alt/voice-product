@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#123b43">
+    <meta name="description" content="See clearly labeled sample community reports on the OoruVoice dashboard.">
+    <title>Community Dashboard | OoruVoice</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="../js/app.js" defer></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+    <script src="../js/reports.js" defer></script>
+    <script src="../js/dashboard.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <header class="site-header">
+      <nav class="nav container" aria-label="Main navigation">
+        <a class="brand" href="../index.html" aria-label="OoruVoice home">
+          <span class="brand-mark" aria-hidden="true">O</span>
+          <span>OoruVoice</span>
+        </a>
+        <div class="nav-links">
+          <a href="../index.html">Home</a>
+          <a href="dashboard.html" aria-current="page">Dashboard</a>
+          <a href="tracking.html">Track Report</a>
+          <a href="../index.html#how-it-works">How it works</a>
+        </div>
+      </nav>
+    </header>
+
+    <main id="main-content" class="dashboard-main container">
+      <div class="sample-banner" role="note"><strong>SAMPLE DEMO DATA</strong> — Showing sample community reports until connected to the live backend.</div>
+      <section class="dashboard-heading" aria-labelledby="dashboard-title">
+        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Community view</p>
+        <div class="dashboard-title-row">
+          <div>
+            <h1 class="dashboard-title" id="dashboard-title">Local reports, in view</h1>
+            <p>See reports shared by the community and explore what is happening nearby.</p>
+          </div>
+          <a class="button button-primary dashboard-cta" href="language.html">Report a Problem <span aria-hidden="true">→</span></a>
+        </div>
+      </section>
+
+      <section class="summary-grid" aria-label="Report summary">
+        <article class="summary-card"><span class="summary-label">Total Reports</span><strong id="total-count">0</strong><span class="summary-caption">Sample and browser-submitted reports</span></article>
+        <article class="summary-card"><span class="summary-label">Open Issues</span><strong id="open-count">0</strong><span class="summary-caption">Not marked resolved in this sample</span></article>
+        <article class="summary-card"><span class="summary-label">Potential Related Groups</span><strong id="related-count">0</strong><span class="summary-caption">Nearby, similar reports for human review</span></article>
+      </section>
+
+      <section class="dashboard-panel" aria-labelledby="map-title">
+        <div class="panel-heading map-heading">
+          <div><p class="panel-kicker">Explore reports</p><h2 id="map-title">Community report map</h2></div>
+          <div class="dashboard-filters">
+            <label for="category-filter">Category</label>
+            <select id="category-filter"><option value="">All categories</option></select>
+            <label for="status-filter">Status</label>
+            <select id="status-filter"><option value="">All statuses</option></select>
+          </div>
+        </div>
+        <div class="map-frame dashboard-map-frame">
+          <div id="dashboard-map" class="dashboard-map" aria-label="Map showing sample report locations"></div>
+          <p class="map-load-error" id="dashboard-map-message" role="status" hidden>The map could not load. Report cards are still available below.</p>
+        </div>
+        <p class="map-caption">Pins use the locations entered with reports. Map tiles © OpenStreetMap contributors.</p>
+      </section>
+
+      <section class="dashboard-panel" aria-labelledby="recent-title">
+        <div class="panel-heading"><div><p class="panel-kicker">Latest updates</p><h2 id="recent-title">Recent reports</h2></div><a class="text-link" href="tracking.html">Track a report <span aria-hidden="true">→</span></a></div>
+        <div class="dashboard-report-list" id="report-list" aria-live="polite"></div>
+        <p class="empty-reports" id="empty-reports" hidden>No reports match those filters. Try another category or status.</p>
+      </section>
+
+      <section class="related-section" aria-labelledby="related-title">
+        <div class="related-heading">
+          <p class="panel-kicker">Suggestions only</p>
+          <h2 id="related-title">Potential Related Reports <span>(Needs Human Review)</span></h2>
+          <p>Nearby reports in the same category are shown as possible connections. Each report remains separate; these suggestions are not automatic merges.</p>
+        </div>
+        <div class="related-groups" id="related-groups"></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-content">
+        <a class="brand footer-brand" href="../index.html"><span class="brand-mark" aria-hidden="true">O</span><span>OoruVoice</span></a>
+        <p>OoruVoice is a community reporting prototype, not an official government portal. Dashboard content is sample data.</p>
+        <span class="footer-credit">Built for neighbors, with neighbors.</span>
+      </div>
+    </footer>
+  </body>
+</html>

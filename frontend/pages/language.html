@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#123b43">
+    <meta name="description" content="Choose the language you would like to use for your OoruVoice report.">
+    <title>Choose your language | OoruVoice</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <script src="../js/app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <header class="site-header">
+      <nav class="nav container" aria-label="Main navigation">
+        <a class="brand" href="../index.html" aria-label="OoruVoice home">
+          <span class="brand-mark" aria-hidden="true">O</span>
+          <span>OoruVoice</span>
+        </a>
+        <div class="nav-links">
+          <a href="../index.html">Home</a>
+          <a href="dashboard.html">Dashboard</a>
+          <a href="tracking.html">Track Report</a>
+          <a href="../index.html#how-it-works">How it works</a>
+        </div>
+      </nav>
+    </header>
+
+    <main id="main-content" class="language-main container">
+      <a class="back-link" href="../index.html"><span aria-hidden="true">←</span> Back to home</a>
+      <section class="language-section" aria-labelledby="language-title">
+        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Step 1 of 3</p>
+        <h1 class="language-title" id="language-title">Which language do you prefer?</h1>
+        <p class="language-intro">Choose the language that feels most comfortable. On the next screen, you can speak or type about a problem in your neighbourhood.</p>
+
+        <div class="language-grid" aria-label="Choose a language">
+          <button class="language-card" type="button" data-language-code="en-IN" data-language-label="English">
+            <span class="language-card-top"><span class="language-name">English</span><span class="language-code">en-IN</span></span>
+            <span class="language-note" lang="en">On the next screen, you can speak or type about a problem in your neighbourhood.</span>
+            <span class="language-card-action">Choose English <span aria-hidden="true">→</span></span>
+          </button>
+
+          <button class="language-card" type="button" data-language-code="hi-IN" data-language-label="हिन्दी">
+            <span class="language-card-top"><span class="language-name" lang="hi">हिन्दी</span><span class="language-code">hi-IN</span></span>
+            <span class="language-note" lang="hi">अगली स्क्रीन पर आप अपने मोहल्ले की समस्या बोलकर या लिखकर बता सकते हैं।</span>
+            <span class="language-card-action" lang="hi">हिन्दी चुनें <span aria-hidden="true">→</span></span>
+          </button>
+
+          <button class="language-card" type="button" data-language-code="ta-IN" data-language-label="தமிழ்">
+            <span class="language-card-top"><span class="language-name" lang="ta">தமிழ்</span><span class="language-code">ta-IN</span></span>
+            <span class="language-note" lang="ta">அடுத்த திரையில், உங்கள் பகுதியில் உள்ள பிரச்சினையைப் பேசியோ தட்டச்சு செய்தோ தெரிவிக்கலாம்.</span>
+            <span class="language-card-action" lang="ta">தமிழைத் தேர்வு செய்யவும் <span aria-hidden="true">→</span></span>
+          </button>
+        </div>
+        <p class="language-error" id="language-error" role="alert" hidden>We couldn’t save your choice. Please try again.</p>
+        <p class="privacy-note">Your choice is saved in this browser so the next step can use your language preference.</p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-content">
+        <a class="brand footer-brand" href="../index.html"><span class="brand-mark" aria-hidden="true">O</span><span>OoruVoice</span></a>
+        <p>OoruVoice is a community reporting prototype, not an official government portal.</p>
+        <span class="footer-credit">Built for neighbors, with neighbors.</span>
+      </div>
+    </footer>
+  </body>
+</html>
