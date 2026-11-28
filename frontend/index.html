@@ -1,107 +1,110 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#123b43">
-    <meta name="description" content="OoruVoice helps neighbors report local issues by speaking in the language they are comfortable with.">
-    <title>OoruVoice | Local issues, heard</title>
+    <meta name="description" content="Sign in or create a local OoruVoice demo account to report a community issue.">
+    <title>Sign in | OoruVoice</title>
+    <script src="js/app.js"></script>
     <link rel="stylesheet" href="css/styles.css">
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
-
     <header class="site-header">
-      <nav class="nav container" aria-label="Main navigation">
+      <nav class="nav container" aria-label="OoruVoice home">
         <a class="brand" href="index.html" aria-label="OoruVoice home">
-          <span class="brand-mark" aria-hidden="true">O</span>
-          <span>OoruVoice</span>
+          <span class="brand-mark" aria-hidden="true">O</span><span>OoruVoice</span>
         </a>
-        <div class="nav-links">
-          <a href="index.html" aria-current="page">Home</a>
-          <a href="pages/dashboard.html">Dashboard</a>
-          <a href="pages/tracking.html">Track Report</a>
-          <a href="#how-it-works">How it works</a>
-        </div>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle dark mode" aria-pressed="false">
+          <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.2 15.5A8.6 8.6 0 0 1 8.5 3.8 8.7 8.7 0 1 0 20.2 15.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false" hidden><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span data-theme-label>Dark</span>
+        </button>
       </nav>
     </header>
 
-    <main id="main-content">
-      <section class="hero container" aria-labelledby="hero-title">
-        <div class="hero-copy">
-          <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Your neighborhood, heard</p>
-          <h1 id="hero-title">OoruVoice</h1>
-          <p class="hero-tagline">One voice reports a problem.<br>Many voices make it visible.</p>
-          <p class="hero-description">A simple way to speak up about local issues like potholes, garbage, water leaks, and broken streetlights. Share what you notice in a language that feels natural to you.</p>
-          <a class="button button-primary" href="pages/language.html">
-            Report a Problem <span aria-hidden="true">→</span>
-          </a>
-          <p class="hero-hint">Choose a language, speak naturally, and review before sharing.</p>
+    <main id="main-content" class="auth-main container">
+      <section class="auth-card" aria-labelledby="auth-title">
+        <div class="auth-heading">
+          <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Community reporting</p>
+          <h1 id="auth-title">Welcome to OoruVoice</h1>
+          <p>Sign in or create a local demo account to continue.</p>
         </div>
 
-        <aside class="hero-card" aria-label="Example community report">
-          <div class="hero-card-top">
-            <span class="icon-circle" aria-hidden="true">◎</span>
-            <span class="pill">Community report</span>
-          </div>
-          <p class="card-label">A voice can make it visible</p>
-          <div class="sound-wave" aria-hidden="true">
-            <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-          </div>
-          <p class="quote">“There’s a pothole near the bus stop.”</p>
-          <div class="card-divider"></div>
-          <div class="issue-row">
-            <span class="issue-icon" aria-hidden="true">⌁</span>
-            <span><strong>Local issues</strong><small>Shared by the community</small></span>
-            <span class="arrow" aria-hidden="true">↗</span>
-          </div>
-          <p class="sample-note">Illustrative example — not a real report</p>
-        </aside>
-      </section>
-
-      <section class="how-section" id="how-it-works" aria-labelledby="how-title">
-        <div class="container">
-          <div class="section-heading">
-            <p class="eyebrow">Simple by design</p>
-            <h2 id="how-title">How it works</h2>
-            <p>Three clear steps to share what’s happening around you.</p>
-          </div>
-          <ol class="steps">
-            <li class="step-card">
-              <span class="step-number">01</span>
-              <span class="step-icon" aria-hidden="true">文</span>
-              <h3>Choose your language</h3>
-              <p>Pick English, Hindi, or Tamil to get started.</p>
-            </li>
-            <li class="step-card">
-              <span class="step-number">02</span>
-              <span class="step-icon" aria-hidden="true">◖</span>
-              <h3>Speak naturally</h3>
-              <p>Tell us what’s wrong, just as you would to a neighbor.</p>
-            </li>
-            <li class="step-card">
-              <span class="step-number">03</span>
-              <span class="step-icon" aria-hidden="true">✓</span>
-              <h3>Review and submit</h3>
-              <p>Check the details, confirm the location, and submit your report.</p>
-            </li>
-          </ol>
-          <div class="section-action">
-            <a class="button button-secondary" href="pages/language.html">Get started <span aria-hidden="true">→</span></a>
-          </div>
+        <div class="auth-tabs" role="tablist" aria-label="Account options">
+          <button class="auth-tab" id="tab-login" type="button" role="tab" aria-controls="login-view" aria-selected="true" data-auth-tab="login">Existing User Login</button>
+          <button class="auth-tab" id="tab-signup" type="button" role="tab" aria-controls="signup-view" aria-selected="false" tabindex="-1" data-auth-tab="signup">Create Account</button>
         </div>
+
+        <section id="login-view" class="auth-view" role="tabpanel" aria-labelledby="tab-login">
+          <form id="existing-login-form">
+            <div class="auth-field">
+              <label for="login-identifier">Email or Mobile Number</label>
+              <input id="login-identifier" name="identifier" type="text" autocomplete="username" aria-describedby="login-mobile-error" required>
+              <p class="phone-validation-error" id="login-mobile-error" role="alert" hidden></p>
+            </div>
+            <div class="auth-field">
+              <label for="login-password">Password</label>
+              <div class="password-input-wrap">
+                <button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false" aria-controls="login-password" data-password-toggle="login-password">
+                  <svg class="password-eye-open" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                  <svg class="password-eye-off" viewBox="0 0 24 24" aria-hidden="true" focusable="false" hidden><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"></path><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3.1 3.9M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10.5 10.5 0 0 0 4-.8"></path></svg>
+                </button>
+                <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+              </div>
+            </div>
+            <div class="auth-link-row"><a href="#forgot-password" id="forgot-password-link">Forgot Password?</a></div>
+            <p class="auth-message error-message" id="login-error" role="alert" hidden></p>
+            <button class="button button-primary auth-submit" type="submit">Sign In</button>
+          </form>
+          <p class="auth-demo-note">Local demo only. Use test details and a password you do not use elsewhere. No account data is sent to a server.</p>
+        </section>
+
+        <section id="signup-view" class="auth-view" role="tabpanel" aria-labelledby="tab-signup" hidden>
+          <p class="auth-message error-message" id="signup-error" role="alert" hidden></p>
+          <form id="signup-form">
+            <div class="auth-field"><label for="signup-name">Full Name</label><input id="signup-name" name="fullName" type="text" autocomplete="name" maxlength="80" required></div>
+            <div class="auth-field"><label for="signup-mobile">Mobile Number</label><div class="mobile-input-wrap"><span aria-hidden="true">+91</span><input id="signup-mobile" name="mobile" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" pattern="[6-9][0-9]{9}" placeholder="10-digit mobile number" aria-describedby="signup-mobile-error" required></div><p class="phone-validation-error" id="signup-mobile-error" role="alert" hidden></p><p class="auth-field-hint">Enter 10 digits beginning with 6, 7, 8, or 9.</p></div>
+            <div class="auth-field"><label for="signup-email">Email ID</label><input id="signup-email" name="email" type="email" autocomplete="email" maxlength="120" required></div>
+            <div class="auth-field"><label for="signup-password">Password</label><div class="password-input-wrap"><button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false" aria-controls="signup-password" data-password-toggle="signup-password"><svg class="password-eye-open" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg><svg class="password-eye-off" viewBox="0 0 24 24" aria-hidden="true" focusable="false" hidden><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"></path><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3.1 3.9M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10.5 10.5 0 0 0 4-.8"></path></svg></button><input id="signup-password" name="password" type="password" autocomplete="new-password" minlength="8" required></div><p class="auth-field-hint">Use at least 8 characters. This demo stores a password hash in this browser; don’t reuse a real password.</p></div>
+            <div class="auth-field"><label for="signup-ward">Ward / Area name <span>(optional)</span></label><input id="signup-ward" name="ward" type="text" maxlength="100"></div>
+            <button class="button button-primary auth-submit" type="submit">Send Demo OTP</button>
+          </form>
+          <div class="otp-step" id="signup-otp-step" hidden>
+            <div class="demo-otp-banner" id="signup-demo-otp" role="status" aria-live="polite"></div>
+            <p>Enter the six-digit code shown above to finish creating your account. No SMS or email is sent.</p>
+            <form id="signup-verify-form">
+              <div class="auth-field"><label for="signup-otp">6-digit OTP</label><input id="signup-otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+              <button class="button button-primary auth-submit" type="submit">Verify and Create Account</button>
+            </form>
+            <button class="text-button" id="signup-resend-otp" type="button">Resend OTP</button>
+          </div>
+          <p class="auth-demo-note">Use test contact details for this local prototype. Information stays in this browser.</p>
+        </section>
+
+        <section id="forgot-view" class="auth-view" role="tabpanel" aria-label="Reset password" hidden>
+          <h2>Reset your password</h2>
+          <p>Enter the email or mobile number saved with your local demo account.</p>
+          <form id="forgot-send-form">
+            <div class="auth-field"><label for="forgot-identifier">Registered Email or Mobile Number</label><input id="forgot-identifier" type="text" inputmode="text" autocomplete="username" aria-describedby="forgot-mobile-error" required><p class="phone-validation-error" id="forgot-mobile-error" role="alert" hidden></p></div>
+            <button class="button button-primary auth-submit" type="submit">Show Demo OTP</button>
+          </form>
+          <p class="auth-message error-message" id="forgot-error" role="alert" hidden></p>
+          <div class="otp-step" id="forgot-reset-form" hidden>
+            <div class="demo-otp-banner" id="forgot-demo-otp" role="status" aria-live="polite"></div>
+            <p>This code is only for local testing. No message is sent.</p>
+            <form id="forgot-reset-form-inner">
+              <div class="auth-field"><label for="forgot-otp">6-digit OTP</label><input id="forgot-otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+              <div class="auth-field"><label for="reset-password">New Password</label><div class="password-input-wrap"><button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false" aria-controls="reset-password" data-password-toggle="reset-password"><svg class="password-eye-open" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg><svg class="password-eye-off" viewBox="0 0 24 24" aria-hidden="true" focusable="false" hidden><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"></path><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3.1 3.9M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10.5 10.5 0 0 0 4-.8"></path></svg></button><input id="reset-password" type="password" autocomplete="new-password" minlength="8" required></div></div>
+              <button class="button button-primary auth-submit" type="submit">Reset Password</button>
+            </form>
+            <button class="text-button" id="forgot-resend-otp" type="button">Resend OTP</button>
+          </div>
+          <button class="text-button" type="button" data-return-login>Back to Existing User Login</button>
+        </section>
       </section>
+      <p class="auth-footer-note">OoruVoice is a community reporting prototype, not an official government portal.</p>
     </main>
-
-    <footer class="site-footer">
-      <div class="container footer-content">
-        <a class="brand footer-brand" href="index.html">
-          <span class="brand-mark" aria-hidden="true">O</span>
-          <span>OoruVoice</span>
-        </a>
-        <p>OoruVoice is a community reporting prototype, not an official government portal.</p>
-        <span class="footer-credit">Built for neighbors, with neighbors.</span>
-      </div>
-    </footer>
   </body>
 </html>

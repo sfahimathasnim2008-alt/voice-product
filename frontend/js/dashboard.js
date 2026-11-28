@@ -7,6 +7,7 @@
     "Pothole / Road damage",
     "Garbage accumulation",
     "Water leakage",
+    "Streetlight",
     "Electricity / Streetlight",
     "Blocked drainage",
     "Other"
@@ -21,12 +22,18 @@
     const emptyMessage = document.getElementById("empty-reports");
     const mapMessage = document.getElementById("dashboard-map-message");
     const relatedList = document.getElementById("related-groups");
-    const allReports = window.OoruVoiceReports.getAllReports();
-
-    document.getElementById("total-count").textContent = String(allReports.length);
-    document.getElementById("open-count").textContent = String(allReports.filter(isOpen).length);
-    const groups = findRelatedGroups(allReports);
-    document.getElementById("related-count").textContent = String(groups.length);
+    let allReports = window.OoruVoiceReports.getAllReports();
+    let groups = [];
+    const currentUser = window.OoruVoice && window.OoruVoice.getUser ? window.OoruVoice.getUser() : null;
+    const userName = document.getElementById("dashboard-user-name");
+    const logoutButton = document.getElementById("dashboard-logout");
+    if (userName && currentUser) userName.textContent = currentUser.name;
+    if (logoutButton) {
+      logoutButton.addEventListener("click", function () {
+        if (window.OoruVoice) window.OoruVoice.clearUser();
+        window.location.href = "../index.html";
+      });
+    }
 
     CATEGORIES.forEach(function (category) {
       const option = document.createElement("option");
@@ -35,14 +42,32 @@
       categoryFilter.appendChild(option);
     });
 
-    Array.from(new Set(allReports.map(function (report) { return report.status || "Status not recorded"; })))
-      .sort()
-      .forEach(function (status) {
-        const option = document.createElement("option");
-        option.value = status;
-        option.textContent = status;
-        statusFilter.appendChild(option);
-      });
+    function refreshStatusOptions() {
+      const selected = statusFilter.value;
+      statusFilter.replaceChildren();
+      const allOption = document.createElement("option");
+      allOption.value = "";
+      allOption.textContent = "All statuses";
+      statusFilter.appendChild(allOption);
+      Array.from(new Set(allReports.map(function (report) { return report.status || "Status not recorded"; })))
+        .sort()
+        .forEach(function (reportStatus) {
+          const option = document.createElement("option");
+          option.value = reportStatus;
+          option.textContent = reportStatus;
+          statusFilter.appendChild(option);
+        });
+      statusFilter.value = Array.from(statusFilter.options).some(function (option) { return option.value === selected; })
+        ? selected
+        : "";
+    }
+
+    function updateSummaryCounts() {
+      document.getElementById("total-count").textContent = String(allReports.length);
+      document.getElementById("open-count").textContent = String(allReports.filter(isOpen).length);
+      groups = findRelatedGroups(allReports);
+      document.getElementById("related-count").textContent = String(groups.length);
+    }
 
     let map = null;
     let markerLayer = null;
@@ -55,6 +80,14 @@
       markerLayer = window.L.layerGroup().addTo(map);
     } else {
       mapMessage.hidden = false;
+    }
+
+    function refreshDashboardData() {
+      allReports = window.OoruVoiceReports.getAllReports();
+      refreshStatusOptions();
+      updateSummaryCounts();
+      renderReports();
+      renderRelatedGroups();
     }
 
     function renderReports() {
@@ -73,7 +106,7 @@
 
       if (markerLayer) {
         markerLayer.clearLayers();
-        reports.forEach(addMapPin);
+        allReports.forEach(addMapPin);
       }
     }
 
@@ -96,35 +129,77 @@
       description.textContent = report.description || "No description recorded.";
       const facts = document.createElement("dl");
       facts.className = "report-facts";
+      const sla = window.OoruVoiceReports.getReportSlaInfo(report);
+      const severity = window.OoruVoiceReports.getReportSeverity(report);
+      const upvotes = Math.max(0, Number(report.upvotes) || 0);
       addFact(facts, "Confirmed area", report.location && report.location.address);
       addFact(facts, "Language", report.language);
       addFact(facts, "Reported", formatDate(report.timestamp));
+      addBadgeFact(facts, "Severity", severity, "severity-badge severity-" + severity.toLowerCase());
+      addFact(facts, "SLA target window", sla.label + " (target " + sla.hours + " hrs)", sla.isOverdue ? "sla-window is-overdue" : (sla.isResolved ? "sla-window is-resolved" : "sla-window"));
+      addFact(facts, "Community upvotes", String(upvotes));
+      addFact(facts, "Community priority score (demo)", String(getPriorityScore(report)));
       card.append(top, category, description, facts);
       return card;
     }
 
-    function addFact(list, label, value) {
+    function addFact(list, label, value, valueClass) {
       const wrapper = document.createElement("div");
       const term = document.createElement("dt");
       term.textContent = label;
       const detail = document.createElement("dd");
       detail.textContent = value || "Not recorded";
+      if (valueClass) detail.className = valueClass;
       wrapper.append(term, detail);
       list.appendChild(wrapper);
+    }
+
+    function addBadgeFact(list, label, value, badgeClass) {
+      const wrapper = document.createElement("div");
+      const term = document.createElement("dt");
+      term.textContent = label;
+      const detail = document.createElement("dd");
+      const badge = document.createElement("span");
+      badge.className = badgeClass;
+      badge.textContent = value;
+      detail.appendChild(badge);
+      wrapper.append(term, detail);
+      list.appendChild(wrapper);
+    }
+
+    function getPriorityScore(report) {
+      const severity = window.OoruVoiceReports.getReportSeverity(report);
+      const basePoints = severity === "High" ? 3 : (severity === "Medium" ? 2 : 1);
+      return basePoints + Math.max(0, Number(report.upvotes) || 0);
     }
 
     function addMapPin(report) {
       const point = getCoordinates(report);
       if (!point || !map || !markerLayer) return;
-      const marker = window.L.marker(point).addTo(markerLayer);
+      const resolved = isResolved(report);
+      const pinColor = resolved ? "#23835e" : "#c85b32";
+      const marker = window.L.circleMarker(point, {
+        radius: 9,
+        color: pinColor,
+        fillColor: pinColor,
+        fillOpacity: 0.9,
+        weight: 2
+      }).addTo(markerLayer);
       const popup = document.createElement("div");
       const title = document.createElement("strong");
-      title.textContent = (report.id || "Sample report") + " · " + (report.category || "Issue");
-      const area = document.createElement("p");
-      area.textContent = report.location && report.location.address || "Area not recorded";
-      const status = document.createElement("span");
-      status.textContent = report.status || "Status not recorded";
-      popup.append(title, area, status);
+      const category = document.createElement("p");
+      const severity = window.OoruVoiceReports.getReportSeverity(report);
+      const severityBadge = document.createElement("span");
+      const upvotes = document.createElement("p");
+      const track = document.createElement("a");
+      title.textContent = report.id || "Sample report";
+      category.textContent = report.category || "Issue category not recorded";
+      severityBadge.className = "severity-badge severity-" + severity.toLowerCase();
+      severityBadge.textContent = severity + " severity";
+      upvotes.textContent = "Community upvotes: " + (Math.max(0, Number(report.upvotes) || 0));
+      track.href = "tracking.html?reportId=" + encodeURIComponent(report.id || "");
+      track.textContent = "Track this report";
+      popup.append(title, category, severityBadge, upvotes, track);
       marker.bindPopup(popup);
     }
 
@@ -158,8 +233,13 @@
 
     categoryFilter.addEventListener("change", renderReports);
     statusFilter.addEventListener("change", renderReports);
+    refreshStatusOptions();
+    updateSummaryCounts();
     renderReports();
     renderRelatedGroups();
+    window.addEventListener("storage", function (event) {
+      if (!event.key || event.key === "ooruVoice.sampleReports") refreshDashboardData();
+    });
 
     function isResolved(report) {
       const status = String(report.status || "").toLowerCase();

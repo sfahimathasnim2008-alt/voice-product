@@ -1,99 +1,179 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#123b43">
-    <meta name="description" content="Speak or type a local issue to prepare your OoruVoice report.">
-    <title>Report a problem | OoruVoice</title>
+    <meta name="description" content="Choose a language, describe a community issue, and confirm its location.">
+    <title>Report a Problem | OoruVoice</title>
+    <script src="../js/app.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <link rel="stylesheet" href="../css/styles.css">
-    <script src="../js/app.js" defer></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+    <script src="../js/reports.js" defer></script>
     <script src="../js/voice.js" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
-
     <header class="site-header">
-      <nav class="nav container" aria-label="Main navigation">
-        <a class="brand" href="../index.html" aria-label="OoruVoice home">
-          <span class="brand-mark" aria-hidden="true">O</span>
-          <span>OoruVoice</span>
-        </a>
-        <div class="nav-links">
-          <a href="../index.html">Home</a>
-          <a href="dashboard.html">Dashboard</a>
-          <a href="tracking.html">Track Report</a>
-          <a href="../index.html#how-it-works">How it works</a>
-        </div>
+      <nav class="nav container" aria-label="OoruVoice home">
+        <a class="brand" href="../index.html" aria-label="OoruVoice home"><span class="brand-mark" aria-hidden="true">O</span><span>OoruVoice</span></a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle dark mode" aria-pressed="false">
+          <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.2 15.5A8.6 8.6 0 0 1 8.5 3.8 8.7 8.7 0 1 0 20.2 15.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false" hidden><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span data-theme-label>Dark</span>
+        </button>
       </nav>
     </header>
 
     <main id="main-content" class="report-main container">
-      <a class="back-link" href="language.html"><span aria-hidden="true">←</span> Change language</a>
+      <a class="back-link" href="dashboard.html">&#8592; Go back to Dashboard</a>
       <section class="report-heading" aria-labelledby="report-title">
-        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Step 2 of 3</p>
-        <div class="report-title-row">
-          <div>
-            <h1 class="report-title" id="report-title">Tell us what’s happening</h1>
-            <p class="report-intro">Speak naturally about the local problem, or type it below. You can review and edit your words before continuing.</p>
-          </div>
-          <div class="selected-language-wrap">
-            <span class="selected-language-label">Your language</span>
-            <span class="selected-language-badge" id="selected-language">Not selected</span>
-            <a class="change-language-link" href="language.html">Change language</a>
-          </div>
-        </div>
+        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Community report</p>
+        <h1 class="report-title" id="report-title">Report a local problem</h1>
+        <p class="report-intro">Choose the language you want to use. Then speak or type, select a category, and lock the location.</p>
       </section>
 
-      <section class="report-card" aria-label="Voice and text report entry">
-        <div class="recording-panel">
-          <div class="recording-copy">
-            <span class="recording-kicker">Voice reporting</span>
-            <h2>When you’re ready, start speaking</h2>
-            <p>Your browser will ask for microphone permission after you press Start Recording. OoruVoice only starts listening after your click.</p>
+      <section class="language-picker-card" aria-labelledby="language-picker-title">
+        <h2 id="language-picker-title">Choose a language</h2>
+        <label for="language-search">Search languages</label>
+        <input id="language-search" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="language-options" autocomplete="off" placeholder="Type English, Hindi, Tamil, Telugu…">
+        <div class="language-options" id="language-options" role="listbox" aria-label="Available reporting languages" hidden></div>
+        <p class="language-selection-hint" id="language-selection-hint">Type to filter the list, then choose a language to open the reporting form.</p>
+        <p class="selected-language-message" id="selected-language-message" role="status" aria-live="polite" hidden></p>
+      </section>
+
+      <section class="report-workspace" id="report-workspace" aria-label="Report details" hidden>
+        <div class="report-workspace-heading">
+          <div><p class="panel-kicker">Your selected language</p><strong class="workspace-language" id="workspace-language"></strong></div>
+          <button class="text-button" id="change-language-button" type="button">Change language</button>
+        </div>
+
+        <section class="report-card" aria-labelledby="category-title">
+          <div class="report-section-heading">
+            <p class="panel-kicker">Step 1</p>
+            <h2 id="category-title">Select Problem Category</h2>
+            <p>Choose the type of issue first so nearby reports can be checked accurately.</p>
           </div>
-          <div class="microphone-control">
-            <button class="mic-button" id="start-recording" type="button" aria-label="Start recording">
-              <svg class="mic-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false">
-                <rect x="9" y="2.5" width="6" height="12" rx="3"></rect>
-                <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M9 21.5h6"></path>
-              </svg>
-              <span>Start Recording</span>
-            </button>
-            <div class="recording-actions">
-              <button class="button button-secondary small-action" id="stop-recording" type="button" disabled>Stop Recording</button>
-              <button class="button button-outline small-action" id="retry-recording" type="button" disabled>Retry</button>
+          <label for="report-category">Problem Category</label>
+          <select id="report-category" required>
+            <option value="">Choose a category</option>
+            <option value="Pothole / Road damage">Pothole / Road damage</option>
+            <option value="Garbage accumulation">Garbage accumulation</option>
+            <option value="Water leakage">Water leakage</option>
+            <option value="Streetlight">Streetlight / Electricity</option>
+            <option value="Blocked drainage">Blocked drainage</option>
+            <option value="Other">Other</option>
+          </select>
+
+          <div class="report-section-heading location-heading">
+            <p class="panel-kicker">Step 2</p>
+            <h2>Turn On Location &amp; Check for Existing Complaints</h2>
+            <p>Allow location access when your browser asks. You can also place the pin and confirm the address manually.</p>
+          </div>
+          <div class="location-tools">
+            <button class="button button-primary location-button" id="use-location" type="button">Turn On Location</button>
+            <span class="location-active-badge" id="location-active-badge" role="status" hidden><span aria-hidden="true">&#10003;</span> Location active</span>
+          </div>
+          <p class="location-message" id="location-message" role="status" aria-live="polite">Location is off. Choose Turn On Location, or place a pin on the map.</p>
+          <div class="map-frame report-map-frame">
+            <div id="report-map" class="report-map" role="application" aria-label="Map centered on Chennai. Click to place a pin and drag to adjust it."></div>
+            <p class="map-load-error" id="map-load-error" role="status" hidden>The map could not load. Check your connection and reload the page.</p>
+          </div>
+          <div class="coordinates-row" id="coordinates-row" hidden><span class="pin-status-dot" aria-hidden="true"></span><span>Selected pin: <strong id="coordinates-text"></strong></span></div>
+          <label for="report-address">Street, area, or nearby landmark</label>
+          <p class="address-guidance">If location access is unavailable, enter a clear street or landmark and place the map pin manually. We do not guess an address.</p>
+          <textarea id="report-address" rows="2" maxlength="300" placeholder="Street or area, plus a nearby landmark"></textarea>
+          <div class="location-lock-row">
+            <button class="button button-outline" id="lock-location" type="button">Confirm Manual Location</button>
+            <button class="button button-outline" id="change-location-button" type="button" hidden>Change Location</button>
+          </div>
+          <p class="location-error" id="location-error" role="alert" hidden>Place a pin and enter a street or nearby landmark before confirming the location manually.</p>
+          <div class="duplicate-warning" id="duplicate-warning" role="alert" aria-live="polite" hidden></div>
+
+          <section class="photo-evidence-panel" id="photo-evidence-panel" aria-labelledby="photo-evidence-title" hidden>
+            <h3 id="photo-evidence-title">Attach Photo Evidence <span>(Optional)</span></h3>
+            <label for="photo-evidence-input">Choose a photo from this device</label>
+            <input id="photo-evidence-input" type="file" accept="image/*" capture="environment">
+            <p class="photo-evidence-help">The photo stays in this browser with your report. Large images are stored by filename only.</p>
+            <p class="photo-evidence-status" id="photo-evidence-status" role="status" aria-live="polite"></p>
+            <div class="photo-evidence-preview" id="photo-evidence-preview" hidden>
+              <img id="photo-evidence-thumbnail" alt="">
+              <button class="button button-outline" id="remove-photo-evidence" type="button">Remove Photo</button>
             </div>
-          </div>
-          <p class="speech-status" id="speech-status" role="status" aria-live="polite">Choose a language, then press Start Recording. You can also type below.</p>
-        </div>
+          </section>
 
-        <div class="transcription-panel">
-          <label for="live-transcription">Live transcription</label>
-          <textarea id="live-transcription" rows="3" readonly placeholder="Your spoken words will appear here…"></textarea>
-          <p class="field-hint">You can correct the words in the box below before continuing.</p>
-        </div>
-
-        <form id="report-form" class="typing-panel">
-          <label for="report-text">Voice is not available or prefer typing? Type your report here</label>
-          <p class="field-hint">For example: “There is a pothole near the bus stop.”</p>
-          <textarea id="report-text" name="reportText" rows="5" required maxlength="2000" placeholder="Describe the problem and where you noticed it…"></textarea>
-          <div class="form-footer">
-            <span class="field-hint">Up to 2,000 characters</span>
-            <button class="button button-primary next-button" type="submit">Next: Review Report <span aria-hidden="true">→</span></button>
+          <div class="report-section-heading voice-heading">
+            <p class="panel-kicker">Step 3</p>
+            <h2 id="describe-title">Voice Recording</h2>
+            <p>Speak naturally in your selected language, or type and edit your report below.</p>
           </div>
-          <p class="save-error" id="save-error" role="alert" hidden>We couldn’t save your report in this browser. Please try again.</p>
-        </form>
+          <div class="voice-control-row">
+            <button class="mic-button" id="start-recording" type="button" disabled><svg class="mic-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false"><rect x="9" y="2.5" width="6" height="12" rx="3"></rect><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M9 21.5h6"></path></svg>Start Recording</button>
+            <button class="button button-secondary small-action" id="stop-recording" type="button" disabled>Stop Recording</button>
+            <button class="button button-outline small-action" id="retry-recording" type="button" disabled>Retry</button>
+          </div>
+          <p class="recording-prerequisite-note" id="recording-prerequisite-note" role="note">Please select a category and turn on your location above before recording.</p>
+          <p class="speech-status" id="speech-status" role="status" aria-live="polite">Voice input is ready when you are. Your browser asks for microphone access after you start.</p>
+          <div class="report-text-field">
+            <label for="report-text">Your report (speak or type here)</label>
+            <textarea id="report-text" rows="5" maxlength="2000" placeholder="For example: There is a pothole near the bus stop."></textarea>
+            <p class="field-hint">You can edit the speech transcription. Up to 2,000 characters.</p>
+          </div>
+          <p class="submit-error" id="submit-error" role="alert" hidden></p>
+          <div class="submit-step-heading"><p class="panel-kicker">Step 4</p><h2>Submit Complaint</h2></div>
+          <p class="report-honesty-note">Submit Complaint sends your name, contact details, report, and confirmed location to the OoruVoice backend to prepare the portal form. It is submitted only if you approve on the next screen. Use real personal details only with a parent or guardian's help.</p>
+          <button class="button button-primary submit-complaint-button" id="submit-complaint" type="button" hidden>Submit Complaint</button>
+        </section>
+
+        <section class="confirmation-card" id="report-confirmation" aria-labelledby="confirmation-title" hidden>
+          <div class="confirmation-check" aria-hidden="true">✓</div>
+          <p class="eyebrow">OoruVoice report record</p>
+          <h2 id="confirmation-title">Report saved</h2>
+          <p id="confirmation-intro">Your report is saved locally. The official portal result will appear below when the backend responds.</p>
+          <div class="report-id-box"><span>OoruVoice Report ID</span><strong id="new-report-id"></strong><span>Category: <strong id="confirmation-category"></strong></span><span>Locked location: <strong id="confirmation-location"></strong></span><span class="sample-status" id="confirmation-status">Saved locally</span></div>
+
+          <section class="portal-relay-card" aria-labelledby="portal-relay-title">
+            <p class="portal-simulation-label" id="portal-filing-label">Official portal filing status</p>
+            <h3 id="portal-relay-title">Official Civic Portal Filing Progress</h3>
+            <p class="portal-relay-note">The backend opens a separate browser window. CAPTCHA and OTP checks must be completed by the citizen. This page reports submission only when the backend confirms it; a government reference is shown when the portal returns one.</p>
+            <ol class="portal-relay-steps" id="portal-relay-steps" aria-live="polite">
+              <li data-relay-step="saved" class="is-pending"><span class="relay-step-state">Waiting</span><span class="relay-step-text"></span></li>
+              <li data-relay-step="filling" class="is-pending"><span class="relay-step-state">Waiting</span><span class="relay-step-text"></span></li>
+              <li data-relay-step="result" class="is-pending"><span class="relay-step-state">Waiting</span><span class="relay-step-text"></span></li>
+            </ol>
+            <p class="relay-live-status" id="relay-live-status" role="status" aria-live="polite">Waiting to contact the backend...</p>
+
+            <div class="portal-review-summary">
+              <h4>Details prepared for the official portal</h4>
+              <label class="official-summary-label" for="official-grievance-summary">Review the citizen and complaint details</label>
+              <textarea class="official-grievance-summary" id="official-grievance-summary" rows="9" readonly aria-label="Read-only grievance summary for the user to copy"></textarea>
+            </div>
+
+            <section class="portal-permission-card" id="portal-permission-card" aria-labelledby="portal-permission-title" hidden>
+              <p class="panel-kicker">Your choice is required</p>
+              <h4 id="portal-permission-title">Permission Required: Submit to Official Government Portal?</h4>
+              <p>Review the details above. The prepared complaint will be sent to the official portal only if you approve below.</p>
+              <div class="portal-permission-actions">
+                <button class="button button-primary" id="approve-portal-submit" type="button">Yes, Approve &amp; Submit Report</button>
+                <button class="button button-outline" id="cancel-portal-submit" type="button">Cancel / Review Myself</button>
+              </div>
+              <p class="permission-action-status" id="permission-action-status" role="status" aria-live="polite"></p>
+            </section>
+
+            <div class="portal-handoff-actions" id="portal-offline-actions" hidden>
+              <div class="copy-action-wrap">
+                <button class="button button-secondary" id="copy-official-report-details" type="button">Copy Official Report Details</button>
+                <span class="copy-status" id="copy-official-report-status" role="status" aria-live="polite"></span>
+              </div>
+              <a class="button button-outline" id="open-official-civic-portal" href="https://erp.chennaicorporation.gov.in/pgr/" target="_blank" rel="noopener noreferrer">Open Official Civic Portal (New Tab)</a>
+            </div>
+          </section>
+          <a class="button button-primary" href="dashboard.html">&#8592; Go to Dashboard</a>
+        </section>
       </section>
-      <p class="report-honesty-note">Your report stays a draft in this browser until you review it.</p>
     </main>
 
-    <footer class="site-footer">
-      <div class="container footer-content">
-        <a class="brand footer-brand" href="../index.html"><span class="brand-mark" aria-hidden="true">O</span><span>OoruVoice</span></a>
-        <p>OoruVoice is a community reporting prototype, not an official government portal.</p>
-        <span class="footer-credit">Built for neighbors, with neighbors.</span>
-      </div>
-    </footer>
+    <footer class="site-footer"><div class="container footer-content"><a class="brand footer-brand" href="../index.html"><span class="brand-mark" aria-hidden="true">O</span><span>OoruVoice</span></a><p>OoruVoice is a community reporting prototype, not an official government portal.</p><span class="footer-credit">Built for neighbors, with neighbors.</span></div></footer>
   </body>
 </html>
