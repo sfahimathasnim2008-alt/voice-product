@@ -69,6 +69,20 @@
 const API_BASE_URL = "http://127.0.0.1:8000";
 const OFFICIAL_PORTAL_URL = "https://erp.chennaicorporation.gov.in/pgr/";
 
+window.OoruVoiceApi = window.OoruVoiceApi || {
+  baseUrl: API_BASE_URL,
+  async request(path, options) {
+    const response = await fetch(this.baseUrl.replace(/\/$/, "") + path, options || {});
+    let data = null;
+    try { data = await response.json(); } catch (error) { data = null; }
+    if (!response.ok) {
+      const detail = data && (data.detail || data.message);
+      throw new Error(detail || "Backend request failed (" + response.status + ")");
+    }
+    return data;
+  }
+};
+
 /* Shared browser storage helpers for OoruVoice pages. */
 (function () {
   "use strict";

@@ -71,6 +71,38 @@
     let photoReadToken = 0;
     let activePortalReport = null;
     let portalPermissionState = "none";
+    let classificationTimer = null;
+    let latestClassification = null;
+
+    function scheduleClassification(text) {
+      window.clearTimeout(classificationTimer);
+      const cleanText = String(text || "").trim();
+      if (cleanText.length < 3 || !window.OoruVoiceReports || !window.OoruVoiceReports.classifyText) return;
+      classificationTimer = window.setTimeout(async function () {
+        try {
+          latestClassification = await window.OoruVoiceReports.classifyText(cleanText, language && language.code ? language.code : "en");
+          if (!category.value) {
+            const suggested = String(latestClassification.suggested_category || "").toLowerCase();
+            const option = Array.from(category.options).find(function (item) {
+              const value = String(item.value || "").toLowerCase();
+              return value === suggested
+                || (suggested === "pothole" && value.indexOf("pothole") >= 0)
+                || (suggested === "garbage" && value.indexOf("garbage") >= 0)
+                || (suggested === "drainage" && value.indexOf("drainage") >= 0)
+                || (suggested === "streetlight" && value.toLowerCase().indexOf("streetlight") >= 0);
+            });
+            if (option) {
+              category.value = option.value;
+              updatePrerequisites();
+              updateSubmitVisibility();
+            }
+          }
+        } catch (error) {
+          latestClassification = null;
+          // Classification is optional; transcription and manual entry remain usable.
+        }
+      }, 450);
+    }
 
     function setSpeechStatus(message, state) {
       status.textContent = message;
@@ -138,6 +170,7 @@
             else interimText += result[0].transcript + " ";
           }
           if (!manuallyEdited) reportText.value = (finalText + interimText).trim();
+          if (!manuallyEdited) scheduleClassification(reportText.value);
           updateSubmitVisibility();
         };
         speech.onerror = function (event) {
@@ -535,6 +568,8 @@
         sampleData: false
       };
 
+      if (latestClassification) complaint.aiClassification = latestClassification;
+
       try {
         const savedReports = window.OoruVoiceReports ? window.OoruVoiceReports.getStoredReports() : [];
         localStorage.setItem(REPORTS_KEY, JSON.stringify([complaint, ...savedReports]));
@@ -585,6 +620,14 @@
       const timeoutId = controller ? window.setTimeout(function () { controller.abort(); }, 90000) : null;
 
       try {
+        if (window.OoruVoiceApi && window.OoruVoiceApi.request) {
+          return await window.OoruVoiceApi.request(path, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Accept": "application/json" },
+            body: JSON.stringify(payload || {}),
+            signal: controller ? controller.signal : undefined
+          });
+        }
         const response = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json", "Accept": "application/json" },
@@ -849,6 +892,7 @@
     });
     reportText.addEventListener("input", function () {
       manuallyEdited = true;
+      scheduleClassification(reportText.value);
       updateSubmitVisibility();
     });
     category.addEventListener("change", function () {
@@ -945,12 +989,34 @@
         return;
       }
       submitButton.disabled = true;
-      const report = saveComplaint();
+      let report = saveComplaint();
       if (!report) {
         submitError.textContent = "This browser could not save the report. Please try again.";
         submitError.hidden = false;
         submitButton.disabled = false;
         return;
+      }
+
+      try {
+        const localReportId = report.id;
+        const backendReport = await window.OoruVoiceReports.createBackendReport(Object.assign({}, report, {
+          location_confirmed: Boolean(lockedLocation)
+        }));
+        report = Object.assign(report, backendReport, {
+          location: {
+            address: lockedLocation.address,
+            latitude: lockedLocation.point.lat,
+            longitude: lockedLocation.point.lng
+          },
+          timestamp: report.timestamp,
+          reporter: report.reporter,
+          photoEvidence: report.photoEvidence,
+          aiClassification: report.aiClassification,
+          sampleData: false
+        });
+        window.OoruVoiceReports.replaceReportId(localReportId, report);
+      } catch (error) {
+        // The local copy remains the fallback when report creation is unavailable.
       }
 
       activePortalReport = report;
