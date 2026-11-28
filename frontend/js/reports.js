@@ -106,11 +106,149 @@
     }
   }
 
+  function getReportSeverity(report) {
+    const upvotes = Math.max(0, Number(report && report.upvotes) || 0);
+    if (upvotes >= 3) return "High";
+    const savedSeverity = String(report && report.severity || "");
+    if (["High", "Medium", "Low"].includes(savedSeverity)) return savedSeverity;
+    const category = String(report && report.category || "").toLowerCase().replace(/[^a-z]/g, "");
+    if (category.includes("waterleakage") || category.includes("blockagedrainage")) return "High";
+    if (category.includes("pothole") || category.includes("roaddamage")
+      || category.includes("streetlight") || category.includes("electricity")) return "Medium";
+    return "Low";
+  }
+
+  function getReportSlaHours(report) {
+    const severity = getReportSeverity(report);
+    if (severity === "High") return 24;
+    if (severity === "Medium") return 48;
+    return 72;
+  }
+
+  function formatDuration(milliseconds) {
+    const totalMinutes = Math.max(1, Math.ceil(Math.abs(milliseconds) / 60000));
+    const days = Math.floor(totalMinutes / 1440);
+    const hours = Math.floor((totalMinutes % 1440) / 60);
+    const minutes = totalMinutes % 60;
+    if (days) return days + "d " + hours + "h";
+    if (hours) return hours + "h " + minutes + "m";
+    return minutes + "m";
+  }
+
+  function getReportSlaInfo(report, nowValue) {
+    const status = String(report && report.status || "").toLowerCase();
+    const severity = getReportSeverity(report);
+    const hours = getReportSlaHours(report);
+    if (status.includes("resolved") || status.includes("closed")) {
+      return { severity: severity, hours: hours, dueAt: report.slaDueAt || "", label: "Resolved", isOverdue: false, isResolved: true };
+    }
+
+    const submittedAt = new Date(report && report.timestamp || "").getTime();
+    const savedDueAt = new Date(report && report.slaDueAt || "").getTime();
+    const dueAtMs = Number.isFinite(savedDueAt) && savedDueAt > 0
+      ? savedDueAt
+      : (Number.isFinite(submittedAt) && submittedAt > 0 ? submittedAt + hours * 60 * 60 * 1000 : NaN);
+    if (!Number.isFinite(dueAtMs)) {
+      return { severity: severity, hours: hours, dueAt: "", label: "Target: " + hours + " hrs", isOverdue: false, isResolved: false };
+    }
+    const remaining = dueAtMs - (nowValue || Date.now());
+    const overdue = remaining < 0;
+    return {
+      severity: severity,
+      hours: hours,
+      dueAt: new Date(dueAtMs).toISOString(),
+      label: overdue ? "Overdue by " + formatDuration(remaining) : formatDuration(remaining) + " left",
+      isOverdue: overdue,
+      isResolved: false
+    };
+  }
+
+  function saveStoredReport(report) {
+    if (!report || !report.id) return false;
+    try {
+      const reports = getStoredReports();
+      const index = reports.findIndex(function (item) { return item && item.id === report.id; });
+      if (index === -1) reports.unshift(report);
+      else reports[index] = report;
+      localStorage.setItem(REPORTS_KEY, JSON.stringify(reports));
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function upvoteReport(reportId) {
+    const report = getAllReports().find(function (item) { return item && item.id === reportId; });
+    if (!report) return { ok: false, message: "That report could not be found in this browser." };
+    const user = window.OoruVoice && window.OoruVoice.getUser ? window.OoruVoice.getUser() : null;
+    let voterId = user && user.accountId ? "account:" + user.accountId : "";
+    try {
+      if (!voterId) {
+        voterId = localStorage.getItem("ooruvoice_voter_id") || "";
+        if (!voterId) {
+          voterId = "local:" + (window.crypto && window.crypto.randomUUID
+            ? window.crypto.randomUUID()
+            : Date.now().toString(36) + Math.random().toString(36).slice(2));
+          localStorage.setItem("ooruvoice_voter_id", voterId);
+        }
+      }
+    } catch (error) {
+      return { ok: false, message: "This browser could not remember your support. Please try again." };
+    }
+
+    report.upvotes = Math.max(0, Number(report.upvotes) || 0);
+    report.upvotedBy = Array.isArray(report.upvotedBy) ? report.upvotedBy : [];
+    if (report.upvotedBy.includes(voterId)) {
+      return { ok: true, alreadyVoted: true, upvotes: report.upvotes, report: report };
+    }
+
+    const wasHigh = getReportSeverity(report) === "High";
+    report.upvotes += 1;
+    report.upvotedBy.push(voterId);
+    if (!wasHigh && report.upvotes >= 3) {
+      report.severity = "High";
+      report.slaHours = 24;
+      report.slaDueAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      report.severityEscalatedAt = new Date().toISOString();
+    }
+    if (!saveStoredReport(report)) {
+      return { ok: false, message: "This browser could not save your support. Please try again." };
+    }
+    return { ok: true, alreadyVoted: false, upvotes: report.upvotes, report: report };
+  }
+
+  function hasCurrentUserUpvoted(report) {
+    if (!report || !Array.isArray(report.upvotedBy)) return false;
+    try {
+      const user = window.OoruVoice && window.OoruVoice.getUser ? window.OoruVoice.getUser() : null;
+      const accountId = user && user.accountId ? "account:" + user.accountId : "";
+      const localVoterId = accountId || localStorage.getItem("ooruvoice_voter_id") || "";
+      return Boolean(localVoterId && report.upvotedBy.includes(localVoterId));
+    } catch (error) {
+      return false;
+    }
+  }
+
   window.OoruVoiceReports = {
     getSampleReports: function () { return SAMPLE_REPORTS.slice(); },
     getStoredReports: getStoredReports,
-    getAllReports: function () { return SAMPLE_REPORTS.concat(getStoredReports()); }
+    getAllReports: getAllReports,
+    getReportSeverity: getReportSeverity,
+    getReportSlaHours: getReportSlaHours,
+    getReportSlaInfo: getReportSlaInfo,
+    saveReport: saveStoredReport,
+    upvoteReport: upvoteReport,
+    hasCurrentUserUpvoted: hasCurrentUserUpvoted
   };
+
+  function getAllReports() {
+    const reportsById = new Map();
+    SAMPLE_REPORTS.forEach(function (report) { reportsById.set(report.id, Object.assign({}, report)); });
+    getStoredReports().forEach(function (report) {
+      if (report && report.id) reportsById.set(String(report.id), report);
+    });
+    return Array.from(reportsById.values());
+  }
 
   document.addEventListener("DOMContentLoaded", function () {
     if (!document.getElementById("review-form")) return;
@@ -119,6 +257,7 @@
     const description = document.getElementById("review-description");
     const category = document.getElementById("report-category");
     const address = document.getElementById("report-address");
+    const locationDetails = document.getElementById("location-details");
     const useLocationButton = document.getElementById("use-location");
     const locationMessage = document.getElementById("location-message");
     const coordinatesRow = document.getElementById("coordinates-row");
@@ -230,9 +369,15 @@
       document.getElementById("category-error").hidden = !missingCategory;
       document.getElementById("location-error").hidden = !missingLocation;
 
-      if (missingDescription) description.focus();
-      else if (missingCategory) category.focus();
+      if (missingDescription) {
+        document.getElementById("description-details").open = true;
+        description.focus();
+      } else if (missingCategory) {
+        document.getElementById("category-details").open = true;
+        category.focus();
+      }
       else if (missingLocation) {
+        document.getElementById("location-details").open = true;
         if (!confirmedCoordinates) document.getElementById("report-map").scrollIntoView({ behavior: "smooth", block: "center" });
         else address.focus();
       }
@@ -240,6 +385,12 @@
     }
 
     initializeMap();
+
+    locationDetails.addEventListener("toggle", function () {
+      if (map && locationDetails.open) {
+        window.setTimeout(function () { map.invalidateSize(); }, 100);
+      }
+    });
 
     useLocationButton.addEventListener("click", function () {
       if (!navigator.geolocation) {
@@ -325,19 +476,36 @@
     const reportIdInput = document.getElementById("tracking-report-id");
     const message = document.getElementById("tracking-message");
     const result = document.getElementById("tracking-result");
+    const requestedReportId = new URLSearchParams(window.location.search).get("reportId");
+    if (requestedReportId) reportIdInput.value = requestedReportId;
 
     function formatDate(value) {
       const date = new Date(value);
       return Number.isNaN(date.getTime()) ? "Time not recorded" : date.toLocaleString();
     }
 
-    function addDetail(container, label, value) {
+    function addDetail(container, label, value, valueClass) {
       const row = document.createElement("div");
       row.className = "tracking-detail";
       const heading = document.createElement("span");
       heading.textContent = label;
       const detail = document.createElement("strong");
       detail.textContent = value || "Not recorded";
+      if (valueClass) detail.className = valueClass;
+      row.append(heading, detail);
+      container.appendChild(row);
+    }
+
+    function addBadgeDetail(container, label, value, badgeClass) {
+      const row = document.createElement("div");
+      row.className = "tracking-detail";
+      const heading = document.createElement("span");
+      heading.textContent = label;
+      const detail = document.createElement("strong");
+      const badge = document.createElement("span");
+      badge.className = badgeClass;
+      badge.textContent = value;
+      detail.appendChild(badge);
       row.append(heading, detail);
       container.appendChild(row);
     }
@@ -365,7 +533,30 @@
       heading.textContent = "Report " + report.id;
       const note = document.createElement("p");
       note.className = "tracking-sample-note";
-      note.textContent = "Sample data only — this status is not connected to a live service.";
+      const portalStatus = String(report.officialPortalStatus || "").toUpperCase();
+      const hasGovernmentReference = Boolean(report.gov_reference_id);
+      const hasLegacySimulation = Boolean(report.officialPortalReferenceId);
+      if (hasGovernmentReference || portalStatus === "FILED_ON_GOV_PORTAL" || portalStatus === "SUBMITTED_TO_GOV_PORTAL") {
+        note.textContent = "The government portal submission status below came from the backend response. Later community updates may not be available.";
+      } else if (portalStatus === "AWAITING_VERIFICATION") {
+        note.textContent = "The report is saved in this browser. The backend says the portal needs OTP or CAPTCHA verification before filing can finish.";
+      } else if (portalStatus === "AWAITING_USER_PERMISSION") {
+        note.textContent = "The report is saved locally and prepared for the portal. It is not submitted until you approve.";
+      } else if (portalStatus === "AWAITING_MANUAL_VERIFICATION") {
+        note.textContent = "The report is saved locally. Complete the portal's CAPTCHA or OTP yourself before checking its status again.";
+      } else if (portalStatus === "AWAITING_PORTAL_CONFIRMATION" || portalStatus === "NEEDS_USER_INPUT") {
+        note.textContent = "The report is saved locally. Review the open portal window; submission has not been confirmed.";
+      } else if (portalStatus === "CANCELLED") {
+        note.textContent = "You cancelled before approving portal submission. The report remains saved locally.";
+      } else if (portalStatus === "FAILED") {
+        note.textContent = "The report is saved in this browser, but a government portal filing was not confirmed.";
+      } else if (portalStatus === "PENDING") {
+        note.textContent = "This report is saved in this browser and portal filing is still in progress.";
+      } else if (hasLegacySimulation) {
+        note.textContent = "This older report has a prototype-only reference. It was not filed with a government portal.";
+      } else {
+        note.textContent = "Sample data only — this status is not connected to a live service.";
+      }
       const details = document.createElement("div");
       details.className = "tracking-details-grid";
       addDetail(details, "Category", report.category);
@@ -373,28 +564,146 @@
       addDetail(details, "Confirmed area", report.location && report.location.address);
       addDetail(details, "Language", report.language);
       addDetail(details, "Current status", report.status);
+      addDetail(details, "Official Government Reference ID", report.gov_reference_id || (hasLegacySimulation ? "Prototype only: " + report.officialPortalReferenceId : "Not received"));
       addDetail(details, "Submitted", formatDate(report.timestamp));
+      const slaInfo = window.OoruVoiceReports.getReportSlaInfo(report);
+      addBadgeDetail(details, "Severity", slaInfo.severity, "severity-badge severity-" + slaInfo.severity.toLowerCase());
+      addDetail(details, "SLA target window", slaInfo.label + " (target " + slaInfo.hours + " hrs)", slaInfo.isOverdue ? "sla-window is-overdue" : (slaInfo.isResolved ? "sla-window is-resolved" : "sla-window"));
+      if (slaInfo.dueAt) addDetail(details, "SLA target time", formatDate(slaInfo.dueAt));
 
-      const historyTitle = document.createElement("h3");
-      historyTitle.className = "history-title";
-      historyTitle.textContent = "Status history (Sample Data)";
-      const history = document.createElement("ol");
-      history.className = "status-history";
+      let photoEvidenceCard = null;
+      if (report.photoEvidence && report.photoEvidence.filename) {
+        photoEvidenceCard = document.createElement("figure");
+        photoEvidenceCard.className = "tracking-photo-evidence";
+        if (report.photoEvidence.dataUrl) {
+          const thumbnail = document.createElement("img");
+          thumbnail.src = report.photoEvidence.dataUrl;
+          thumbnail.alt = "Photo evidence attached to report " + report.id;
+          thumbnail.loading = "lazy";
+          photoEvidenceCard.appendChild(thumbnail);
+        }
+        const photoCaption = document.createElement("figcaption");
+        photoCaption.textContent = report.photoEvidence.dataUrl
+          ? "Photo evidence: " + report.photoEvidence.filename
+          : "Photo filename recorded (image was too large to keep as a thumbnail): " + report.photoEvidence.filename;
+        photoEvidenceCard.appendChild(photoCaption);
+      }
+
       const entries = Array.isArray(report.statusHistory) && report.statusHistory.length
         ? report.statusHistory
         : [{ timestamp: report.timestamp, status: report.status }];
+      const normalizedStatus = String(report.status || "").toLowerCase();
+      const officialState = String(report.officialPortalStatus || "").toUpperCase();
+      const hasBackendPortalState = [
+        "PENDING", "FILED_ON_GOV_PORTAL", "SUBMITTED_TO_GOV_PORTAL",
+        "AWAITING_USER_PERMISSION", "AWAITING_VERIFICATION",
+        "AWAITING_MANUAL_VERIFICATION", "AWAITING_PORTAL_CONFIRMATION",
+        "NEEDS_USER_INPUT", "CANCELLED", "FAILED"
+      ].includes(officialState);
+      const isGovernmentFiled = officialState === "FILED_ON_GOV_PORTAL"
+        || officialState === "SUBMITTED_TO_GOV_PORTAL"
+        || hasGovernmentReference;
+      const isAwaitingVerification = officialState === "AWAITING_VERIFICATION"
+        || officialState === "AWAITING_MANUAL_VERIFICATION";
+      const isAwaitingPermission = officialState === "AWAITING_USER_PERMISSION";
+      const isCancelled = officialState === "CANCELLED";
+      const isPortalPending = officialState === "PENDING";
+      const isPortalFailed = officialState === "FAILED";
+      const isResolved = normalizedStatus.includes("resolved") || normalizedStatus.includes("closed");
+      const isInProgress = normalizedStatus.includes("progress") || isResolved;
+      const isUnderReview = normalizedStatus.includes("review") || normalizedStatus.includes("verified") || normalizedStatus.includes("routed");
+      const isLegacyPrototype = !hasBackendPortalState && (hasLegacySimulation || normalizedStatus.includes("forwarded to official civic portal"));
+      let stages;
+      let currentStage;
+      let stageTimes;
+      if (hasBackendPortalState) {
+        let portalStageTitle = "Portal filing not confirmed";
+        let portalStageDetail = "The report is saved locally, but no official portal filing was confirmed.";
+        if (officialState === "SUBMITTED_TO_GOV_PORTAL") {
+          portalStageTitle = "Submitted to Official Government Portal";
+          portalStageDetail = "The backend returned this government reference: " + (report.gov_reference_id || "reference not provided");
+        } else if (officialState === "FILED_ON_GOV_PORTAL" || hasGovernmentReference) {
+          portalStageTitle = "Filed on Official Government Portal";
+          portalStageDetail = "The backend returned this government reference: " + (report.gov_reference_id || "reference not provided");
+        } else if (isAwaitingPermission) {
+          portalStageTitle = "Awaiting user permission";
+          portalStageDetail = "The details are prepared, but the portal will not be submitted until the user approves.";
+        } else if (isAwaitingVerification) {
+          portalStageTitle = "Awaiting OTP/CAPTCHA verification";
+          portalStageDetail = "A citizen must complete the portal verification before filing can finish.";
+        } else if (officialState === "AWAITING_PORTAL_CONFIRMATION" || officialState === "NEEDS_USER_INPUT") {
+          portalStageTitle = "Portal status needs review";
+          portalStageDetail = "Check the open portal window before continuing.";
+        } else if (isCancelled) {
+          portalStageTitle = "Not submitted - saved locally";
+          portalStageDetail = "The user cancelled before approving portal submission.";
+        } else if (isPortalPending) {
+          portalStageTitle = "Portal filing in progress";
+          portalStageDetail = "The backend is working on the official portal filing.";
+        } else if (isPortalFailed) {
+          portalStageDetail = "Use the copied report details or open the portal to continue manually.";
+        }
+        stages = [
+          { title: "Saved in OoruVoice", detail: "Report stored in this browser." },
+          { title: portalStageTitle, detail: portalStageDetail },
+          { title: "Under Review", detail: "Later review updates are not connected yet." },
+          { title: "In Progress / Resolved", detail: "Later service updates are not connected yet." }
+        ];
+        currentStage = isUnderReview ? 2 : (isInProgress ? 3 : 1);
+        stageTimes = [report.timestamp, report.officialPortalSubmittedAt || report.officialPortalFiledAt || "", "", ""];
+      } else if (isLegacyPrototype) {
+        stages = [
+          { title: "Filed", detail: "Report submitted and logged in the browser." },
+          { title: "Prototype relay simulation", detail: "A simulated reference was created locally; this was not a government filing." },
+          { title: "Under Review (Sample)", detail: "Example stage only; no live review update is connected." },
+          { title: "In Progress / Resolved (Sample)", detail: "Example stage only; no live service update is connected." }
+        ];
+        currentStage = isInProgress ? 3 : (isUnderReview ? 2 : 1);
+        stageTimes = [report.timestamp, report.officialPortalRelay && report.officialPortalRelay.createdAt || "", "", ""];
+      } else {
+        stages = [
+          { title: "Filed (Sample)", detail: "Example report submitted and logged." },
+          { title: "Under Review (Sample)", detail: "Example stage only; no live review update is connected." },
+          { title: "In Progress / Resolved (Sample)", detail: "Example stage only; no live service update is connected." }
+        ];
+        currentStage = isInProgress ? 2 : (isUnderReview ? 1 : 0);
+        stageTimes = [report.timestamp, "", ""];
+      }
       entries.forEach(function (entry) {
+        const status = String(entry.status || "").toLowerCase();
+        if (hasBackendPortalState && (status.includes("official government portal") || status.includes("awaiting otp") || status.includes("awaiting manual") || status.includes("portal filing") || status.includes("portal status") || status.includes("awaiting your permission") || status.includes("cancelled") || status.includes("not submitted"))) {
+          stageTimes[1] = entry.timestamp;
+        } else if (status.includes("review") || status.includes("verified") || status.includes("routed")) {
+          stageTimes[hasBackendPortalState || isLegacyPrototype ? 2 : 1] = entry.timestamp;
+        } else if (status.includes("progress") || status.includes("resolved") || status.includes("closed")) {
+          stageTimes[stages.length - 1] = entry.timestamp;
+        }
+      });
+      const timelineTitle = document.createElement("h3");
+      timelineTitle.className = "history-title";
+      timelineTitle.textContent = hasBackendPortalState ? "Status Timeline" : "Status Timeline (Sample Data)";
+      const timeline = document.createElement("ol");
+      timeline.className = "status-timeline";
+      stages.forEach(function (stage, index) {
         const item = document.createElement("li");
+        item.className = index < currentStage ? "is-complete" : (index === currentStage ? "is-current" : "is-upcoming");
+        if (index === currentStage) item.setAttribute("aria-current", "step");
+        const copy = document.createElement("div");
         const statusText = document.createElement("strong");
-        statusText.textContent = entry.status || "Status not recorded";
+        statusText.textContent = stage.title;
+        const description = document.createElement("span");
+        description.textContent = stage.detail;
+        copy.append(statusText, description);
         const timeText = document.createElement("time");
-        timeText.textContent = formatDate(entry.timestamp);
-        if (entry.timestamp) timeText.dateTime = entry.timestamp;
-        item.append(statusText, timeText);
-        history.appendChild(item);
+        timeText.textContent = stageTimes[index] ? formatDate(stageTimes[index]) : (index <= currentStage ? (hasBackendPortalState ? "Recorded in this browser" : "Sample stage recorded") : (hasBackendPortalState ? "Not reached yet" : "Not reached in sample data"));
+        if (stageTimes[index]) timeText.dateTime = stageTimes[index];
+        item.append(copy, timeText);
+        timeline.appendChild(item);
       });
 
-      result.append(heading, note, details, historyTitle, history);
+      result.append(heading, note, details);
+      if (photoEvidenceCard) result.appendChild(photoEvidenceCard);
+      result.append(timelineTitle, timeline);
       result.hidden = false;
       result.scrollIntoView({ behavior: "smooth", block: "start" });
     });

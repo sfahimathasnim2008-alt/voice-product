@@ -1,208 +1,1093 @@
-/* Voice reporting controls for the OoruVoice report page. */
+/* Searchable language, speech input, map locking, and user-approved submission. */
 (function () {
   "use strict";
 
-  const LANGUAGE_LABELS = {
-    "en-IN": "English",
-    "hi-IN": "हिन्दी",
-    "ta-IN": "தமிழ்"
-  };
+  const CHENNAI_START = [13.0827, 80.2707];
+  const REPORTS_KEY = "ooruVoice.sampleReports";
+  const LANGUAGES = [
+    { code: "en-IN", label: "English" },
+    { code: "hi-IN", label: "हिन्दी" },
+    { code: "ta-IN", label: "தமிழ்" },
+    { code: "te-IN", label: "తెలుగు" },
+    { code: "kn-IN", label: "ಕನ್ನಡ" },
+    { code: "ml-IN", label: "മലയാളം" },
+    { code: "mr-IN", label: "मराठी" },
+    { code: "bn-IN", label: "বাংলা" }
+  ];
 
   document.addEventListener("DOMContentLoaded", function () {
+    const workspace = document.getElementById("report-workspace");
+    if (!workspace) return;
+
+    const search = document.getElementById("language-search");
+    const options = document.getElementById("language-options");
+    const selectionHint = document.getElementById("language-selection-hint");
+    const selectedMessage = document.getElementById("selected-language-message");
+    const workspaceLanguage = document.getElementById("workspace-language");
     const startButton = document.getElementById("start-recording");
     const stopButton = document.getElementById("stop-recording");
     const retryButton = document.getElementById("retry-recording");
     const status = document.getElementById("speech-status");
-    const liveTranscription = document.getElementById("live-transcription");
     const reportText = document.getElementById("report-text");
-    const reportForm = document.getElementById("report-form");
-    const saveError = document.getElementById("save-error");
-    const languageBadge = document.getElementById("selected-language");
-    const language = window.OoruVoice ? window.OoruVoice.getSelectedLanguage() : null;
-    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const category = document.getElementById("report-category");
+    const address = document.getElementById("report-address");
+    const locationMessage = document.getElementById("location-message");
+    const locationError = document.getElementById("location-error");
+    const duplicateWarning = document.getElementById("duplicate-warning");
+    const photoEvidencePanel = document.getElementById("photo-evidence-panel");
+    const photoInput = document.getElementById("photo-evidence-input");
+    const photoPreview = document.getElementById("photo-evidence-preview");
+    const photoThumbnail = document.getElementById("photo-evidence-thumbnail");
+    const photoStatus = document.getElementById("photo-evidence-status");
+    const removePhotoButton = document.getElementById("remove-photo-evidence");
+    const locationActiveBadge = document.getElementById("location-active-badge");
+    const recordingPrerequisiteNote = document.getElementById("recording-prerequisite-note");
+    const mapLoadError = document.getElementById("map-load-error");
+    const useLocationButton = document.getElementById("use-location");
+    const lockButton = document.getElementById("lock-location");
+    const unlockButton = document.getElementById("change-location-button");
+    const submitButton = document.getElementById("submit-complaint");
+    const submitError = document.getElementById("submit-error");
+    const reportCard = document.querySelector(".report-workspace .report-card");
+    const confirmation = document.getElementById("report-confirmation");
+    const permissionCard = document.getElementById("portal-permission-card");
+    const permissionStatus = document.getElementById("permission-action-status");
+    const approvePortalButton = document.getElementById("approve-portal-submit");
+    const cancelPortalButton = document.getElementById("cancel-portal-submit");
+    const offlineActions = document.getElementById("portal-offline-actions");
 
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let language = null;
     let recognition = null;
     let isListening = false;
-    let manualEdit = false;
-    let stopWasRequested = false;
+    let manuallyEdited = false;
+    let map = null;
+    let marker = null;
+    let selectedPoint = null;
+    let lockedLocation = null;
+    let photoEvidence = null;
+    let photoPreviewUrl = "";
+    let isProcessingPhoto = false;
+    let photoReadToken = 0;
+    let activePortalReport = null;
+    let portalPermissionState = "none";
 
-    if (language && LANGUAGE_LABELS[language.code]) {
-      languageBadge.textContent = language.label || LANGUAGE_LABELS[language.code];
-    }
-
-    const savedDraft = window.OoruVoice ? window.OoruVoice.getDraftReport() : null;
-    if (savedDraft && typeof savedDraft.transcript === "string") {
-      reportText.value = savedDraft.transcript;
-      liveTranscription.value = savedDraft.transcript;
-      manualEdit = true;
-    }
-
-    function setStatus(message, state) {
+    function setSpeechStatus(message, state) {
       status.textContent = message;
       status.dataset.state = state || "info";
     }
 
-    function focusTypingFallback() {
+    function focusReportText() {
       reportText.focus();
       reportText.scrollIntoView({ behavior: "smooth", block: "center" });
     }
 
+    function updateSubmitVisibility() {
+      submitButton.hidden = !(
+        reportText.value.trim()
+        && category.value
+        && lockedLocation
+      );
+      submitButton.disabled = isProcessingPhoto;
+    }
+
+    function showLocationMessage(message, state) {
+      locationMessage.textContent = message;
+      locationMessage.dataset.state = state || "info";
+    }
+
+    function updatePrerequisites() {
+      const ready = Boolean(language && category.value && lockedLocation);
+      startButton.disabled = isListening || !ready || !Recognition;
+      retryButton.disabled = isListening || !ready || !Recognition;
+      recordingPrerequisiteNote.hidden = ready;
+      useLocationButton.disabled = !category.value || Boolean(lockedLocation) || !map;
+      lockButton.disabled = !category.value || !selectedPoint || Boolean(lockedLocation) || !map;
+    }
+
     function setListening(listening) {
       isListening = listening;
-      startButton.disabled = listening || !Recognition || !language;
+      updatePrerequisites();
       stopButton.disabled = !listening;
-      retryButton.disabled = !Recognition || !language;
       startButton.classList.toggle("is-listening", listening);
     }
 
-    function showSpeechError(errorCode) {
-      setListening(false);
-      const messages = {
-        "not-allowed": "Microphone permission was not granted. You can type your report below.",
-        "service-not-allowed": "Speech recognition is blocked by the browser. You can type your report below.",
-        "no-speech": "No speech was heard. Try again or type your report below.",
-        "network": "Speech recognition had a network problem. Try again or type your report below.",
-        "audio-capture": "No microphone was found. You can type your report below.",
-        "language-not-supported": "Speech recognition does not support this language here. You can type your report below."
-      };
-      setStatus(messages[errorCode] || "Voice input stopped. You can try again or type your report below.", "error");
-      focusTypingFallback();
+    function focusFallbackWithMessage(message) {
+      setSpeechStatus(message, "error");
+      focusReportText();
     }
 
-    function createRecognition() {
-      if (!Recognition || !language || !LANGUAGE_LABELS[language.code]) return null;
-
+    function makeRecognition() {
+      if (!Recognition || !language) return null;
       try {
         const speech = new Recognition();
         speech.lang = language.code;
         speech.continuous = true;
         speech.interimResults = true;
-
         speech.onstart = function () {
-          stopWasRequested = false;
+          manuallyEdited = false;
           setListening(true);
-          setStatus("Listening…", "listening");
+          setSpeechStatus("Listening…", "listening");
         };
-
         speech.onresult = function (event) {
           let finalText = "";
           let interimText = "";
-
           for (let index = 0; index < event.results.length; index += 1) {
             const result = event.results[index];
             if (result.isFinal) finalText += result[0].transcript + " ";
             else interimText += result[0].transcript + " ";
           }
-
-          const heardText = (finalText + interimText).trim();
-          liveTranscription.value = heardText;
-          if (!manualEdit) reportText.value = heardText;
+          if (!manuallyEdited) reportText.value = (finalText + interimText).trim();
+          updateSubmitVisibility();
         };
-
         speech.onerror = function (event) {
-          showSpeechError(event.error || "unknown");
+          setListening(false);
+          const messages = {
+            "not-allowed": "Microphone permission was not granted. You can type your report below.",
+            "service-not-allowed": "Speech recognition is blocked here. You can type your report below.",
+            "no-speech": "No speech was heard. Try again or type your report below.",
+            "network": "Speech recognition had a network problem. Try again or type your report below.",
+            "audio-capture": "No microphone was found. You can type your report below.",
+            "language-not-supported": "Voice input does not support this language here. You can type your report below."
+          };
+          focusFallbackWithMessage(messages[event.error] || "Voice input stopped. Try again or type your report below.");
         };
-
         speech.onend = function () {
           setListening(false);
-          if (stopWasRequested) setStatus("Stopped. You can review or edit your report below.", "stopped");
-          else if (status.dataset.state === "listening") setStatus("Stopped. You can start again or type your report below.", "stopped");
+          if (status.dataset.state === "listening") setSpeechStatus("Stopped. Review or edit your report below.", "stopped");
         };
-
         return speech;
-      } catch (error) {
-        return null;
-      }
+      } catch (error) { return null; }
     }
 
-    function startListening(clearPreviousSpeech) {
-      if (!language) {
-        setStatus("Choose a language before using voice input. You can still type below.", "error");
-        focusTypingFallback();
-        return;
-      }
-
+    function startListening(clearText) {
+      if (!language) return;
       if (!Recognition) {
-        setStatus("Voice is not available in this browser. You can type your report below.", "error");
-        focusTypingFallback();
+        focusFallbackWithMessage("Voice is not available in this browser. You can type your report below.");
         return;
       }
-
-      if (clearPreviousSpeech) {
-        liveTranscription.value = "";
-        if (!manualEdit) reportText.value = "";
-      }
-
-      recognition = createRecognition();
+      if (clearText) reportText.value = "";
+      recognition = makeRecognition();
       if (!recognition) {
-        setStatus("Voice could not start in this browser. You can type your report below.", "error");
-        focusTypingFallback();
+        focusFallbackWithMessage("Voice could not start. You can type your report below.");
         return;
       }
-
       try {
         recognition.start();
-        setStatus("Starting microphone…", "info");
+        setSpeechStatus("Starting microphone…", "info");
       } catch (error) {
         setListening(false);
-        setStatus("Voice could not start. Try again or type your report below.", "error");
-        focusTypingFallback();
+        focusFallbackWithMessage("Voice could not start. Try again or type your report below.");
       }
     }
 
-    if (!language) {
-      setStatus("Choose a language before using voice input. You can still type below.", "error");
-      startButton.disabled = true;
-      retryButton.disabled = true;
-    } else if (!Recognition) {
-      setStatus("Voice is not available in this browser. You can type your report below.", "error");
-      startButton.disabled = true;
-      retryButton.disabled = true;
-      focusTypingFallback();
+    function initMap() {
+      if (map) return;
+      if (!window.L) {
+        mapLoadError.hidden = false;
+        useLocationButton.disabled = true;
+        showLocationMessage("The map could not load. Check your connection and reload this page.", "error");
+        return;
+      }
+      try {
+        map = window.L.map("report-map", { scrollWheelZoom: false }).setView(CHENNAI_START, 12);
+        window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+        map.on("click", function (event) {
+          if (lockedLocation) return;
+          placePin(event.latlng);
+        });
+      } catch (error) {
+        map = null;
+      }
+      if (!map) {
+        mapLoadError.hidden = false;
+        useLocationButton.disabled = true;
+        showLocationMessage("The map could not load. Check your connection and reload this page.", "error");
+      }
     }
 
-    startButton.addEventListener("click", function () {
-      startListening(false);
+    function placePin(point) {
+      selectedPoint = { lat: point.lat, lng: point.lng };
+      document.getElementById("coordinates-text").textContent = selectedPoint.lat.toFixed(5) + ", " + selectedPoint.lng.toFixed(5);
+      document.getElementById("coordinates-row").hidden = false;
+      if (!marker) {
+        marker = window.L.marker(point, { draggable: true }).addTo(map);
+        marker.bindPopup("Issue location — drag to adjust");
+        marker.on("dragend", function (event) {
+          if (!lockedLocation) placePin(event.target.getLatLng());
+        });
+      } else {
+        marker.setLatLng(point);
+      }
+      showLocationMessage("Pin placed. Drag it to adjust, then enter the area or landmark.", "success");
+      locationError.hidden = true;
+      updatePrerequisites();
+    }
+
+    function normalizeCategory(value) {
+      const categoryName = String(value || "").trim().toLocaleLowerCase().replace(/\s+/g, " ");
+      if (["streetlight", "streetlight / electricity", "electricity / streetlight"].includes(categoryName)) {
+        return "streetlight / electricity";
+      }
+      return categoryName;
+    }
+
+    function getStoredComplaints() {
+      let reports = window.OoruVoiceReports && window.OoruVoiceReports.getStoredReports
+        ? window.OoruVoiceReports.getStoredReports()
+        : [];
+      ["sampleReports", REPORTS_KEY].forEach(function (key) {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(key) || "[]");
+          if (Array.isArray(parsed)) reports = reports.concat(parsed);
+        } catch (error) {
+          // Ignore malformed browser storage and keep any valid stored reports.
+        }
+      });
+      const uniqueReports = new Map();
+      reports.forEach(function (report) {
+        if (!report || typeof report !== "object") return;
+        const identity = report.id ? String(report.id) : JSON.stringify(report);
+        if (!uniqueReports.has(identity)) uniqueReports.set(identity, report);
+      });
+      return Array.from(uniqueReports.values());
+    }
+
+    function getReportPoint(report) {
+      const location = report.location || report.coordinates || report;
+      const latitude = Number(location.latitude ?? location.lat);
+      const longitude = Number(location.longitude ?? location.lng);
+      return Number.isFinite(latitude) && Number.isFinite(longitude)
+        ? { lat: latitude, lng: longitude }
+        : null;
+    }
+
+    function distanceMeters(first, second) {
+      const radians = function (degrees) { return degrees * Math.PI / 180; };
+      const latitude1 = radians(first.lat);
+      const latitude2 = radians(second.lat);
+      const deltaLatitude = latitude2 - latitude1;
+      const deltaLongitude = radians(second.lng - first.lng);
+      const a = Math.sin(deltaLatitude / 2) ** 2
+        + Math.cos(latitude1) * Math.cos(latitude2) * Math.sin(deltaLongitude / 2) ** 2;
+      return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function findNearbyComplaints() {
+      const targetCategory = normalizeCategory(category.value);
+      return getStoredComplaints().filter(function (report) {
+        if (normalizeCategory(report.category || report.issue_type) !== targetCategory) return false;
+        const point = getReportPoint(report);
+        return point && distanceMeters(lockedLocation.point, point) <= 50;
+      });
+    }
+
+    function showNearbyComplaints(reports) {
+      duplicateWarning.replaceChildren();
+      if (!reports.length) {
+        duplicateWarning.hidden = true;
+        return;
+      }
+      const title = document.createElement("strong");
+      title.textContent = "This issue may already have been reported at this location.";
+      duplicateWarning.appendChild(title);
+      reports.forEach(function (report) {
+        const item = document.createElement("article");
+        item.className = "nearby-match-card";
+        const id = document.createElement("strong");
+        id.textContent = "Report ID: " + (report.id || "Not recorded");
+        const reportCategory = document.createElement("p");
+        reportCategory.textContent = "Category: " + (report.category || report.issue_type || "Not recorded");
+        const description = document.createElement("p");
+        description.textContent = "Description: " + (report.description || "Not recorded");
+        const statusText = document.createElement("p");
+        statusText.textContent = "Current status: " + (report.status || "Not recorded");
+        const supportRow = document.createElement("div");
+        supportRow.className = "duplicate-support-row";
+        const upvoteCount = document.createElement("span");
+        const currentUpvotes = Math.max(0, Number(report.upvotes) || 0);
+        upvoteCount.className = "duplicate-upvote-count";
+        upvoteCount.textContent = "Community upvotes: " + currentUpvotes;
+        const supportButton = document.createElement("button");
+        supportButton.className = "button button-secondary duplicate-upvote-button";
+        supportButton.type = "button";
+        supportButton.textContent = "I Face This Too (+1 Upvote)";
+        const supportMessage = document.createElement("p");
+        supportMessage.className = "duplicate-support-message";
+        supportMessage.setAttribute("role", "status");
+        supportMessage.setAttribute("aria-live", "polite");
+        const alreadyVoted = window.OoruVoiceReports
+          && window.OoruVoiceReports.hasCurrentUserUpvoted(report);
+        if (alreadyVoted) {
+          supportButton.disabled = true;
+          supportButton.textContent = "You already supported this report";
+        }
+        supportButton.addEventListener("click", function () {
+          if (!window.OoruVoiceReports || typeof window.OoruVoiceReports.upvoteReport !== "function") return;
+          supportButton.disabled = true;
+          const result = window.OoruVoiceReports.upvoteReport(report.id);
+          if (!result.ok) {
+            supportButton.disabled = false;
+            supportMessage.textContent = result.message || "Your support could not be saved.";
+            return;
+          }
+          upvoteCount.textContent = "Community upvotes: " + result.upvotes;
+          if (result.alreadyVoted) {
+            supportButton.textContent = "You already supported this report";
+            supportMessage.textContent = "You have already supported this existing report.";
+            return;
+          }
+          supportButton.textContent = "Support added";
+          supportMessage.textContent = "\u2713 Your support was added to this existing report";
+        });
+        supportRow.append(upvoteCount, supportButton);
+        item.append(id, reportCategory, description, statusText, supportRow, supportMessage);
+        duplicateWarning.appendChild(item);
+      });
+      duplicateWarning.hidden = false;
+    }
+
+    function confirmLocation(point, source) {
+      lockedLocation = { point: { lat: point.lat, lng: point.lng }, address: address.value.trim() };
+      updateMapLock(true);
+      locationActiveBadge.hidden = false;
+      locationError.hidden = true;
+      showLocationMessage(source === "gps"
+        ? "Location active. Existing reports for this category were checked."
+        : "Manual location confirmed. Existing reports for this category were checked.", "success");
+      showNearbyComplaints(findNearbyComplaints());
+      updatePrerequisites();
+      updateSubmitVisibility();
+    }
+
+    function updateMapLock(locked) {
+      if (photoEvidencePanel) photoEvidencePanel.hidden = !locked;
+      useLocationButton.disabled = locked || !category.value;
+      lockButton.hidden = locked;
+      unlockButton.hidden = !locked;
+      if (map) {
+        if (locked) {
+          map.dragging.disable();
+          map.scrollWheelZoom.disable();
+          if (marker && marker.dragging) marker.dragging.disable();
+        } else {
+          map.dragging.enable();
+          map.scrollWheelZoom.enable();
+          if (marker && marker.dragging) marker.dragging.enable();
+        }
+      }
+      updatePrerequisites();
+      updateSubmitVisibility();
+    }
+
+    function readCompressedPhoto(file) {
+      return new Promise(function (resolve, reject) {
+        if (!file || file.size > 8 * 1024 * 1024) {
+          resolve(null);
+          return;
+        }
+        const reader = new FileReader();
+        reader.onerror = function () { reject(new Error("The image could not be read.")); };
+        reader.onload = function () {
+          const image = new Image();
+          image.onerror = function () { reject(new Error("The selected file is not a readable image.")); };
+          image.onload = function () {
+            const longestSide = Math.max(image.naturalWidth, image.naturalHeight);
+            const scale = Math.min(1, 1200 / longestSide);
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+            canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+            const context = canvas.getContext("2d");
+            if (!context) {
+              reject(new Error("Image compression is not available in this browser."));
+              return;
+            }
+            context.drawImage(image, 0, 0, canvas.width, canvas.height);
+            try {
+              resolve(canvas.toDataURL("image/jpeg", 0.72));
+            } catch (error) {
+              reject(error);
+            }
+          };
+          image.src = String(reader.result || "");
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function releasePhotoPreview() {
+      if (photoPreviewUrl && photoPreviewUrl.indexOf("blob:") === 0) {
+        URL.revokeObjectURL(photoPreviewUrl);
+      }
+      photoPreviewUrl = "";
+    }
+
+    async function preparePhotoEvidence(file, token) {
+      isProcessingPhoto = true;
+      photoStatus.textContent = "Preparing a smaller photo for this browser...";
+      updateSubmitVisibility();
+      releasePhotoPreview();
+      try {
+        const compressedDataUrl = await readCompressedPhoto(file);
+        if (token !== photoReadToken) return;
+        const canStoreImage = Boolean(compressedDataUrl && compressedDataUrl.length <= 320000);
+        photoEvidence = {
+          filename: file.name || "photo-evidence.jpg",
+          dataUrl: canStoreImage ? compressedDataUrl : ""
+        };
+        if (canStoreImage) {
+          photoPreviewUrl = compressedDataUrl;
+          photoStatus.textContent = "Compressed photo ready. It will stay in this browser with the report.";
+        } else {
+          photoPreviewUrl = URL.createObjectURL(file);
+          photoStatus.textContent = "This photo is large, so only its filename will be saved with the report.";
+        }
+        photoThumbnail.src = photoPreviewUrl;
+        photoThumbnail.alt = "Preview of attached evidence: " + photoEvidence.filename;
+        photoPreview.hidden = false;
+      } catch (error) {
+        photoEvidence = null;
+        photoPreview.hidden = true;
+        photoStatus.textContent = "The photo could not be prepared. You can try another image or continue without one.";
+      } finally {
+        if (token === photoReadToken) {
+          isProcessingPhoto = false;
+          updateSubmitVisibility();
+        }
+      }
+    }
+
+    function removePhotoEvidence() {
+      photoReadToken += 1;
+      isProcessingPhoto = false;
+      photoEvidence = null;
+      photoInput.value = "";
+      photoPreview.hidden = true;
+      photoThumbnail.removeAttribute("src");
+      photoStatus.textContent = "";
+      releasePhotoPreview();
+      updateSubmitVisibility();
+    }
+
+    function getCurrentUserForSubmission() {
+      try {
+        const savedUser = JSON.parse(localStorage.getItem("ooruvoice_current_user") || "null");
+        return savedUser && typeof savedUser === "object" ? savedUser : {};
+      } catch (error) {
+        return {};
+      }
+    }
+
+    function saveComplaint() {
+      const reports = window.OoruVoiceReports ? window.OoruVoiceReports.getAllReports() : [];
+      const currentYear = new Date().getFullYear();
+      const prefix = "OV-" + currentYear + "-";
+      const maxSequence = reports.reduce(function (max, report) {
+        if (!report || typeof report.id !== "string" || !report.id.startsWith(prefix)) return max;
+        const seq = Number(report.id.slice(prefix.length));
+        return Number.isInteger(seq) ? Math.max(max, seq) : max;
+      }, 0);
+      const id = prefix + String(maxSequence + 1).padStart(3, "0");
+      const user = getCurrentUserForSubmission();
+      const userContact = String(user.contact || "");
+      const createdAt = new Date().toISOString();
+      const severityReport = { category: category.value, upvotes: 0 };
+      const severity = window.OoruVoiceReports
+        ? window.OoruVoiceReports.getReportSeverity(severityReport)
+        : "Low";
+      const slaHours = window.OoruVoiceReports
+        ? window.OoruVoiceReports.getReportSlaHours(severityReport)
+        : 72;
+      const complaint = {
+        id: id,
+        timestamp: createdAt,
+        description: reportText.value.trim(),
+        category: category.value,
+        language: language.label,
+        languageCode: language.code,
+        location: {
+          address: lockedLocation.address,
+          latitude: lockedLocation.point.lat,
+          longitude: lockedLocation.point.lng
+        },
+        photoEvidence: photoEvidence ? {
+          filename: photoEvidence.filename,
+          dataUrl: photoEvidence.dataUrl || ""
+        } : null,
+        upvotes: 0,
+        upvotedBy: [],
+        severity: severity,
+        slaHours: slaHours,
+        slaDueAt: new Date(new Date(createdAt).getTime() + slaHours * 60 * 60 * 1000).toISOString(),
+        reporter: {
+          id: user.accountId || "",
+          name: user.name || "",
+          mobile: user.mobile || (userContact.indexOf("@") === -1 ? userContact : ""),
+          email: user.email || (userContact.indexOf("@") !== -1 ? userContact : ""),
+          area: user.area || ""
+        },
+        status: "Portal filing in progress",
+        officialPortalStatus: "PENDING",
+        statusHistory: [{ timestamp: createdAt, status: "Saved locally in OoruVoice" }],
+        sampleData: false
+      };
+
+      try {
+        const savedReports = window.OoruVoiceReports ? window.OoruVoiceReports.getStoredReports() : [];
+        localStorage.setItem(REPORTS_KEY, JSON.stringify([complaint, ...savedReports]));
+        return complaint;
+      } catch (error) { return null; }
+    }
+
+    function saveReportUpdate(report, status, message) {
+      const updatedAt = new Date().toISOString();
+      report.officialPortalStatus = status;
+      report.officialPortalMessage = message || "";
+      report.statusHistory = Array.isArray(report.statusHistory) ? report.statusHistory : [];
+      report.statusHistory.push({ timestamp: updatedAt, status: message || status });
+
+      try {
+        const savedReports = window.OoruVoiceReports ? window.OoruVoiceReports.getStoredReports() : [];
+        const existingIndex = savedReports.findIndex(function (item) { return item && item.id === report.id; });
+        if (existingIndex >= 0) savedReports[existingIndex] = report;
+        else savedReports.unshift(report);
+        localStorage.setItem(REPORTS_KEY, JSON.stringify(savedReports));
+        return true;
+      } catch (error) {
+        return false;
+      }
+    }
+
+    async function submitToGovernmentPortal(report) {
+      const reporter = report.reporter || {};
+      const location = report.location || {};
+      const payload = {
+        user_name: reporter.name || "",
+        mobile_number: reporter.mobile || "",
+        email: reporter.email || "",
+        category: report.category,
+        description: report.description,
+        language: report.languageCode,
+        address_text: location.address || "",
+        latitude: location.latitude,
+        longitude: location.longitude,
+        ooruvoice_id: report.id
+      };
+      return postToGovernmentBackend("/api/reports/gov-autofill", payload);
+    }
+
+    async function postToGovernmentBackend(path, payload) {
+      const endpoint = (typeof API_BASE_URL === "string" ? API_BASE_URL : "http://127.0.0.1:8000") + path;
+      const controller = typeof AbortController === "function" ? new AbortController() : null;
+      const timeoutId = controller ? window.setTimeout(function () { controller.abort(); }, 90000) : null;
+
+      try {
+        const response = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify(payload || {}),
+          signal: controller ? controller.signal : undefined
+        });
+        let result = {};
+        try { result = await response.json(); } catch (error) { result = {}; }
+        if (!response.ok) throw new Error(result.message || "The filing service returned an error.");
+        return result;
+      } finally {
+        if (timeoutId !== null) window.clearTimeout(timeoutId);
+      }
+    }
+
+    function buildOfficialGrievanceSummary(report) {
+      const reporter = report.reporter || {};
+      const location = report.location || {};
+      const latitude = Number(location.latitude);
+      const longitude = Number(location.longitude);
+      const coordinateText = Number.isFinite(latitude) && Number.isFinite(longitude)
+        ? latitude.toFixed(5) + ", " + longitude.toFixed(5)
+        : "Not recorded";
+      const cleanedDescription = String(report.description || "").replace(/\s+/g, " ").trim();
+      return [
+        "OoruVoice Report ID: " + report.id,
+        "Official Government Reference ID: " + (report.gov_reference_id || "Not received yet"),
+        "Name: " + (reporter.name || "Not provided"),
+        "Contact Number: " + (reporter.mobile || "Not provided"),
+        "Email: " + (reporter.email || "Not provided"),
+        "Issue Category: " + (report.category || "Not provided"),
+        "Locked GPS Coordinates: " + coordinateText,
+        "Landmark: " + (location.address || "Not provided"),
+        "Language: " + (report.language || "Not provided"),
+        "Description: " + (cleanedDescription || "Not provided")
+      ].join("\n");
+    }
+
+    function renderPortalRelayProgress(report, state, message) {
+      const summary = document.getElementById("official-grievance-summary");
+      const portalLink = document.getElementById("open-official-civic-portal");
+      const liveStatus = document.getElementById("relay-live-status");
+      const intro = document.getElementById("confirmation-intro");
+      const title = document.getElementById("confirmation-title");
+      const confirmationStatus = document.getElementById("confirmation-status");
+      const filingLabel = document.getElementById("portal-filing-label");
+      const steps = Array.from(document.querySelectorAll("[data-relay-step]"));
+      const approvalStates = ["permission", "confirming", "verification", "manual"];
+
+      summary.value = buildOfficialGrievanceSummary(report);
+      portalLink.href = window.OoruVoice && window.OoruVoice.officialPortalUrl
+        ? window.OoruVoice.officialPortalUrl
+        : "https://erp.chennaicorporation.gov.in/pgr/";
+      filingLabel.textContent = "Official portal filing status";
+      permissionCard.hidden = !approvalStates.includes(state);
+      offlineActions.hidden = !["failed", "cancelled", "submitted", "manual"].includes(state);
+      approvePortalButton.hidden = !approvalStates.includes(state);
+      cancelPortalButton.hidden = state !== "permission";
+      approvePortalButton.disabled = state === "confirming";
+      cancelPortalButton.disabled = state === "confirming";
+      approvePortalButton.textContent = state === "verification"
+        ? "I Completed Verification - Check Status"
+        : (state === "manual" ? "Check Portal After Review" : "Yes, Approve & Submit Report");
+
+      const fillComplete = state !== "preparing" && state !== "failed";
+      const resultActive = !["submitted"].includes(state);
+      steps.forEach(function (step) {
+        const key = step.dataset.relayStep;
+        let stepClass = "is-pending";
+        let stepState = "Waiting";
+        let stepText = "Waiting for the previous step";
+        if (key === "saved") {
+          stepClass = "is-complete";
+          stepState = "Saved";
+          stepText = "Saved in OoruVoice (ID: " + report.id + ")";
+        } else if (key === "filling") {
+          stepClass = state === "preparing" ? "is-current" : (fillComplete ? "is-complete" : "is-pending");
+          stepState = state === "preparing" ? "In progress" : (fillComplete ? "Complete" : "Not started");
+          stepText = state === "preparing"
+            ? "Opening official government portal and auto-filling your details..."
+            : "Portal details are ready for your review";
+        } else if (key === "result") {
+          stepClass = state === "submitted" ? "is-complete" : (resultActive ? "is-current" : "is-pending");
+          stepState = state === "submitted" ? "Submitted" : (state === "cancelled" ? "Cancelled" : "Your choice");
+          if (state === "submitted") {
+            stepText = "Submitted to Official Government Portal (Reference: " + (report.gov_reference_id || "not returned") + ")";
+          } else if (state === "permission") {
+            stepText = "Waiting for your explicit permission to submit";
+          } else if (state === "confirming") {
+            stepText = "Submitting after your approval...";
+          } else if (state === "verification") {
+            stepText = "Complete the portal CAPTCHA/OTP in its open browser window";
+          } else if (state === "manual") {
+            stepText = "Review the open portal and check its status again";
+          } else if (state === "cancelled") {
+            stepText = "Cancelled by the user; report remains saved locally";
+          } else if (state === "failed") {
+            stepText = "Portal could not be reached; report remains saved locally";
+          } else {
+            stepText = "Waiting for the portal response";
+          }
+        }
+        step.className = stepClass;
+        step.querySelector(".relay-step-state").textContent = stepState;
+        step.querySelector(".relay-step-text").textContent = stepText;
+        step.removeAttribute("aria-current");
+        if (stepClass === "is-current") step.setAttribute("aria-current", "step");
+      });
+
+      if (state === "preparing") {
+        title.textContent = "Report saved";
+        intro.textContent = "Your report is saved locally. The backend is opening the official portal and preparing the details.";
+        confirmationStatus.textContent = "Opening official portal";
+        liveStatus.textContent = "Opening official government portal and auto-filling your details...";
+        permissionStatus.textContent = "";
+      } else if (state === "permission") {
+        title.textContent = "Report saved - permission needed";
+        intro.textContent = "Review the auto-filled information below. The portal will receive the complaint only after you approve.";
+        confirmationStatus.textContent = "Awaiting your permission to submit";
+        liveStatus.textContent = "The portal is ready. Review the details and choose whether to submit.";
+        permissionStatus.textContent = message || "Choose Yes to submit this report, or Cancel to keep it only in OoruVoice.";
+      } else if (state === "confirming") {
+        title.textContent = "Checking portal submission";
+        intro.textContent = "Your approval was received. Waiting for the portal to confirm the result.";
+        confirmationStatus.textContent = "Submission in progress";
+        liveStatus.textContent = "Submitting your approved report to the official portal...";
+        permissionStatus.textContent = "Please keep the portal browser window open.";
+      } else if (state === "verification") {
+        title.textContent = "Manual portal verification needed";
+        intro.textContent = "The report remains saved locally while the portal asks for a citizen verification step.";
+        confirmationStatus.textContent = "Awaiting CAPTCHA/OTP completion";
+        liveStatus.textContent = message || "Complete the CAPTCHA/OTP yourself in the opened portal browser window.";
+        permissionStatus.textContent = "After completing verification in the portal window, return here and check the status.";
+      } else if (state === "manual") {
+        title.textContent = "Portal status needs review";
+        intro.textContent = "The report remains saved locally. Check the open portal window before continuing.";
+        confirmationStatus.textContent = "Portal result not confirmed yet";
+        liveStatus.textContent = message || "Review the open portal window and complete any requested fields yourself.";
+        permissionStatus.textContent = "If the portal details need edits, review them there before checking the status again.";
+      } else if (state === "submitted") {
+        title.textContent = "Submitted to Official Government Portal";
+        intro.textContent = "The backend reports that the portal accepted the complaint. Keep its reference ID for follow-up.";
+        confirmationStatus.textContent = "Submitted to Official Government Portal. Reference ID: " + (report.gov_reference_id || "not returned");
+        liveStatus.textContent = "\u2713 Officially submitted to the government portal";
+        permissionStatus.textContent = "";
+      } else if (state === "cancelled") {
+        title.textContent = "Report saved locally";
+        intro.textContent = "You cancelled portal submission. Your report remains saved in OoruVoice and was not submitted by this action.";
+        confirmationStatus.textContent = "Saved locally - not submitted";
+        liveStatus.textContent = "Portal submission cancelled. Your report is still available on the dashboard.";
+        permissionStatus.textContent = "";
+      } else {
+        title.textContent = "Report saved locally";
+        intro.textContent = "The backend could not complete the portal handoff. Your report is saved locally; you can copy the details or open the portal yourself.";
+        confirmationStatus.textContent = "Portal filing not confirmed";
+        liveStatus.textContent = message || "Backend unavailable. Your report remains saved locally.";
+        permissionStatus.textContent = "";
+      }
+    }
+
+    function renderOptions(query) {
+      const normalizedQuery = String(query || "").trim().toLocaleLowerCase();
+      options.replaceChildren();
+      const matches = LANGUAGES.filter(function (item) {
+        return !normalizedQuery
+          || item.label.toLocaleLowerCase().includes(normalizedQuery)
+          || item.code.toLocaleLowerCase().includes(normalizedQuery);
+      });
+      matches.forEach(function (item, index) {
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "language-option";
+        option.setAttribute("role", "option");
+        option.setAttribute("aria-selected", "false");
+        option.dataset.languageCode = item.code;
+        option.innerHTML = "<span lang=\"" + item.code.slice(0, 2) + "\">" + item.label + "</span><span class=\"language-code\">" + item.code + "</span>";
+        option.addEventListener("click", function () { selectLanguage(item); });
+        option.addEventListener("keydown", function (event) {
+          const allOptions = Array.from(options.querySelectorAll(".language-option"));
+          const currentIndex = allOptions.indexOf(option);
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            (allOptions[currentIndex + 1] || allOptions[0]).focus();
+          } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            if (currentIndex <= 0) search.focus();
+            else allOptions[currentIndex - 1].focus();
+          } else if (event.key === "Escape") {
+            options.hidden = true;
+            search.setAttribute("aria-expanded", "false");
+            search.focus();
+          }
+        });
+        options.appendChild(option);
+      });
+      options.hidden = matches.length === 0;
+      search.setAttribute("aria-expanded", String(matches.length > 0));
+      selectionHint.textContent = matches.length ? "Type to filter the list, then choose a language." : "No matching language. Try a language name or code.";
+    }
+
+    function selectLanguage(item) {
+      language = item;
+      search.value = item.label + " (" + item.code + ")";
+      options.hidden = true;
+      search.setAttribute("aria-expanded", "false");
+      selectionHint.hidden = true;
+      selectedMessage.textContent = "Language set to " + item.label + " (" + item.code + ").";
+      selectedMessage.hidden = false;
+      workspaceLanguage.textContent = item.label + " · " + item.code;
+      workspace.hidden = false;
+      updatePrerequisites();
+      if (!window.OoruVoice || !window.OoruVoice.saveSelectedLanguage(item.code, item.label)) {
+        selectedMessage.textContent += " Your choice could not be saved for this browser session.";
+      }
+      initMap();
+      if (map) window.setTimeout(function () { map.invalidateSize(); }, 100);
+      updatePrerequisites();
+      if (!Recognition) setSpeechStatus("Voice is not available in this browser. Type your report in the box below.", "error");
+    }
+
+    search.addEventListener("focus", function () { renderOptions(search.value); });
+    search.addEventListener("input", function () {
+      language = null;
+      workspace.hidden = true;
+      selectedMessage.hidden = true;
+      selectionHint.hidden = false;
+      renderOptions(search.value);
+    });
+    search.addEventListener("keydown", function (event) {
+      if (event.key === "ArrowDown" && !options.hidden) {
+        event.preventDefault();
+        const first = options.querySelector(".language-option");
+        if (first) first.focus();
+      } else if (event.key === "Escape") {
+        options.hidden = true;
+        search.setAttribute("aria-expanded", "false");
+      } else if (event.key === "Enter" && !options.hidden) {
+        event.preventDefault();
+        const first = options.querySelector(".language-option");
+        if (first) first.click();
+      }
     });
 
+    document.getElementById("change-language-button").addEventListener("click", function () {
+      workspace.hidden = true;
+      language = null;
+      search.focus();
+      renderOptions(search.value);
+    });
+
+    updatePrerequisites();
+    startButton.addEventListener("click", function () { startListening(false); });
     stopButton.addEventListener("click", function () {
       if (!recognition || !isListening) return;
-      stopWasRequested = true;
       setListening(false);
-      setStatus("Stopped. You can review or edit your report below.", "stopped");
+      setSpeechStatus("Stopped. Review or edit your report below.", "stopped");
       recognition.stop();
     });
-
     retryButton.addEventListener("click", function () {
       if (recognition && isListening) recognition.stop();
       startListening(true);
     });
-
     reportText.addEventListener("input", function () {
-      manualEdit = true;
-      saveError.hidden = true;
+      manuallyEdited = true;
+      updateSubmitVisibility();
+    });
+    category.addEventListener("change", function () {
+      duplicateWarning.hidden = true;
+      updatePrerequisites();
+      updateSubmitVisibility();
+      if (lockedLocation) showNearbyComplaints(findNearbyComplaints());
+    });
+    address.addEventListener("input", function () {
+      locationError.hidden = true;
+      if (lockedLocation) lockedLocation.address = address.value.trim();
+      updateSubmitVisibility();
     });
 
-    reportForm.addEventListener("submit", function (event) {
-      event.preventDefault();
-      const transcript = reportText.value.trim() || liveTranscription.value.trim();
-      if (!transcript) {
-        reportText.focus();
+    useLocationButton.addEventListener("click", function () {
+      if (!navigator.geolocation) {
+        showLocationMessage("Location access is unavailable. Enter a street or landmark, then tap the map to place a pin manually.", "error");
+        return;
+      }
+      useLocationButton.disabled = true;
+      showLocationMessage("Requesting your location. Your browser may ask you to allow access.", "info");
+      navigator.geolocation.getCurrentPosition(function (position) {
+        const point = { lat: position.coords.latitude, lng: position.coords.longitude };
+        if (map) map.setView(point, 17);
+        placePin(point);
+        confirmLocation(point, "gps");
+      }, function (error) {
+        const messages = {
+          1: "Location permission was denied. Enter a street or landmark, tap the map to place a pin, then confirm manually.",
+          2: "Your location could not be found. Enter a street or landmark, tap the map to place a pin, then confirm manually.",
+          3: "Finding your location took too long. Enter a street or landmark, tap the map to place a pin, then confirm manually."
+        };
+        showLocationMessage(messages[error.code] || "Location could not be read. Enter a street or landmark and place the map pin manually.", "error");
+        useLocationButton.disabled = !category.value;
+      }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+    });
+
+    lockButton.addEventListener("click", function () {
+      if (!category.value) {
+        document.getElementById("report-category").focus();
+        return;
+      }
+      if (!selectedPoint || !address.value.trim()) {
+        locationError.hidden = false;
+        if (!selectedPoint) document.getElementById("report-map").scrollIntoView({ behavior: "smooth", block: "center" });
+        else address.focus();
+        return;
+      }
+      confirmLocation(selectedPoint, "manual");
+    });
+
+    unlockButton.addEventListener("click", function () {
+      lockedLocation = null;
+      duplicateWarning.hidden = true;
+      locationActiveBadge.hidden = true;
+      updateMapLock(false);
+      showLocationMessage("Location unlocked. Adjust the pin or address, then lock it again.", "info");
+    });
+
+    photoInput.addEventListener("change", function () {
+      const file = photoInput.files && photoInput.files[0];
+      if (!file) return;
+      if (!file.type || !file.type.startsWith("image/")) {
+        photoStatus.textContent = "Choose an image file, or continue without photo evidence.";
+        photoInput.value = "";
+        return;
+      }
+      preparePhotoEvidence(file, ++photoReadToken);
+    });
+
+    removePhotoButton.addEventListener("click", removePhotoEvidence);
+    window.addEventListener("beforeunload", releasePhotoPreview);
+
+    const copyOfficialReportButton = document.getElementById("copy-official-report-details");
+    copyOfficialReportButton.addEventListener("click", async function () {
+      const copyStatus = document.getElementById("copy-official-report-status");
+      const summaryText = document.getElementById("official-grievance-summary").value;
+      copyStatus.textContent = "";
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.writeText) {
+          throw new Error("Clipboard access is unavailable in this browser context.");
+        }
+        await navigator.clipboard.writeText(summaryText);
+        copyStatus.textContent = "\u2713 Copied!";
+      } catch (error) {
+        copyStatus.textContent = "Could not copy automatically. Select the summary text and copy it manually.";
+      }
+    });
+
+    submitButton.addEventListener("click", async function () {
+      submitError.hidden = true;
+      if (!reportText.value.trim() || !category.value || !lockedLocation) {
+        updateSubmitVisibility();
+        return;
+      }
+      submitButton.disabled = true;
+      const report = saveComplaint();
+      if (!report) {
+        submitError.textContent = "This browser could not save the report. Please try again.";
+        submitError.hidden = false;
+        submitButton.disabled = false;
         return;
       }
 
-      const existingDraft = window.OoruVoice ? window.OoruVoice.getDraftReport() || {} : {};
-      const didSave = window.OoruVoice && window.OoruVoice.saveDraftReport({
-        ...existingDraft,
-        transcript: transcript
-      });
+      activePortalReport = report;
+      portalPermissionState = "preparing";
+      document.getElementById("new-report-id").textContent = report.id;
+      document.getElementById("confirmation-category").textContent = report.category;
+      document.getElementById("confirmation-location").textContent = report.location.address || "GPS coordinates confirmed";
+      reportCard.hidden = true;
+      confirmation.hidden = false;
+      renderPortalRelayProgress(report, "preparing");
+      confirmation.scrollIntoView({ behavior: "smooth", block: "start" });
 
-      if (!didSave) {
-        saveError.hidden = false;
+      let result;
+      try {
+        result = await submitToGovernmentPortal(report);
+      } catch (error) {
+        const offlineMessage = error.name === "AbortError"
+          ? "The backend took too long to respond. Your report is saved locally."
+          : "The backend is unavailable. Your report is saved locally.";
+        report.status = "Saved locally - portal was not prepared";
+        report.officialPortalMessage = offlineMessage;
+        saveReportUpdate(report, "FAILED", report.status);
+        portalPermissionState = "failed";
+        renderPortalRelayProgress(report, "failed", offlineMessage);
         return;
       }
 
-      window.location.href = "review.html";
+      const resultStatus = String(result && result.status || "").toUpperCase();
+      if (resultStatus === "AWAITING_USER_PERMISSION") {
+        report.gov_portal_session_id = result.session_id || "";
+        report.gov_portal_prepared_at = result.prepared_at || new Date().toISOString();
+        report.gov_portal_unmatched_fields = Array.isArray(result.unmatched_fields) ? result.unmatched_fields : [];
+        report.status = "Awaiting your permission to submit";
+        saveReportUpdate(report, "AWAITING_USER_PERMISSION", report.status);
+        portalPermissionState = "permission";
+        const unmatchedNote = report.gov_portal_unmatched_fields.length
+          ? " Could not auto-fill: " + report.gov_portal_unmatched_fields.join(", ") + ". Check those fields in the open portal window."
+          : "";
+        renderPortalRelayProgress(report, "permission", (result.message || "") + unmatchedNote);
+        return;
+      }
+
+      report.status = "Portal preparation not confirmed";
+      report.officialPortalMessage = result && result.message || "The backend did not prepare a portal session.";
+      saveReportUpdate(report, "FAILED", report.status);
+      portalPermissionState = "failed";
+      renderPortalRelayProgress(report, "failed", report.officialPortalMessage);
+    });
+
+    approvePortalButton.addEventListener("click", async function () {
+      const report = activePortalReport;
+      if (!report || !report.id || !["permission", "verification", "manual"].includes(portalPermissionState)) return;
+
+      approvePortalButton.disabled = true;
+      portalPermissionState = "confirming";
+      renderPortalRelayProgress(report, "confirming");
+
+      let result;
+      try {
+        result = await postToGovernmentBackend(
+          "/api/reports/" + encodeURIComponent(report.id) + "/gov-confirm-submit",
+          {}
+        );
+      } catch (error) {
+        report.status = "Portal result needs checking";
+        report.officialPortalMessage = "The backend could not be reached after approval. Check the open portal window before trying again.";
+        saveReportUpdate(report, "AWAITING_PORTAL_CONFIRMATION", report.status);
+        portalPermissionState = "manual";
+        renderPortalRelayProgress(report, "manual", report.officialPortalMessage);
+        return;
+      }
+
+      const resultStatus = String(result && result.status || "").toUpperCase();
+      if (resultStatus === "SUBMITTED_TO_GOV_PORTAL") {
+        report.gov_reference_id = result.gov_reference_id || "";
+        report.officialPortalSubmittedAt = result.confirmation_timestamp || new Date().toISOString();
+        report.status = "Submitted to Official Government Portal";
+        report.gov_portal_session_id = "";
+        saveReportUpdate(report, "SUBMITTED_TO_GOV_PORTAL", report.status);
+        portalPermissionState = "submitted";
+        renderPortalRelayProgress(report, "submitted");
+      } else if (resultStatus === "AWAITING_MANUAL_VERIFICATION") {
+        report.status = "Awaiting manual portal verification";
+        report.officialPortalMessage = result.message || "Complete the requested verification in the portal window.";
+        saveReportUpdate(report, "AWAITING_MANUAL_VERIFICATION", report.status);
+        portalPermissionState = "verification";
+        renderPortalRelayProgress(report, "verification", report.officialPortalMessage);
+      } else if (resultStatus === "NEEDS_USER_INPUT" || resultStatus === "AWAITING_PORTAL_CONFIRMATION") {
+        report.status = "Portal status needs review";
+        report.officialPortalMessage = result.message || "Review the open portal window before checking again.";
+        saveReportUpdate(report, resultStatus, report.status);
+        portalPermissionState = "manual";
+        renderPortalRelayProgress(report, "manual", report.officialPortalMessage);
+      } else {
+        report.status = "Portal submission not confirmed";
+        report.officialPortalMessage = result && result.message || "The portal did not confirm submission.";
+        saveReportUpdate(report, "FAILED", report.status);
+        portalPermissionState = "failed";
+        renderPortalRelayProgress(report, "failed", report.officialPortalMessage);
+      }
+    });
+
+    cancelPortalButton.addEventListener("click", async function () {
+      const report = activePortalReport;
+      if (!report || !report.id || portalPermissionState !== "permission") return;
+
+      cancelPortalButton.disabled = true;
+      approvePortalButton.disabled = true;
+      permissionStatus.textContent = "Closing the prepared portal window...";
+      try {
+        const result = await postToGovernmentBackend(
+          "/api/reports/" + encodeURIComponent(report.id) + "/gov-cancel",
+          {}
+        );
+        const resultStatus = String(result && result.status || "").toUpperCase();
+        if (resultStatus !== "CANCELLED" && resultStatus !== "NO_ACTIVE_SESSION") {
+          throw new Error(result.message || "The portal session could not be closed.");
+        }
+        report.status = "Saved locally - not submitted";
+        report.gov_portal_session_id = "";
+        saveReportUpdate(report, "CANCELLED", report.status);
+        portalPermissionState = "cancelled";
+        renderPortalRelayProgress(report, "cancelled");
+      } catch (error) {
+        report.status = "Portal close not confirmed";
+        report.officialPortalMessage = "The backend could not close the portal session. Your report stays local; close the separate portal window yourself if it is open.";
+        saveReportUpdate(report, "FAILED", report.status);
+        portalPermissionState = "failed";
+        renderPortalRelayProgress(report, "failed", report.officialPortalMessage);
+      }
+    });
+
+    document.addEventListener("click", function (event) {
+      if (!event.target.closest(".language-picker-card")) {
+        options.hidden = true;
+        search.setAttribute("aria-expanded", "false");
+      }
     });
   });
 })();
