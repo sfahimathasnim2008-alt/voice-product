@@ -65,6 +65,7 @@
             <option value="Blocked drainage">Blocked drainage</option>
             <option value="Other">Other</option>
           </select>
+          <p id="severity-priority" class="severity-badge severity-medium" hidden>Medium Priority</p>
 
           <div class="report-section-heading location-heading">
             <p class="panel-kicker">Step 2</p>
@@ -113,13 +114,18 @@
             <button class="button button-secondary small-action" id="stop-recording" type="button" disabled>Stop Recording</button>
             <button class="button button-outline small-action" id="retry-recording" type="button" disabled>Retry</button>
           </div>
-          <p class="recording-prerequisite-note" id="recording-prerequisite-note" role="note">Please select a category and turn on your location above before recording.</p>
+          <p class="recording-prerequisite-note" id="recording-prerequisite-note" role="note">Choose a language to begin. Speak the issue and landmark; OoruVoice will detect the category and request your current location.</p>
           <p class="speech-status" id="speech-status" role="status" aria-live="polite">Voice input is ready when you are. Your browser asks for microphone access after you start.</p>
+          <p id="voice-confirmation-status" role="status" aria-live="polite" hidden></p>
           <div class="report-text-field">
             <label for="report-text">Your report (speak or type here)</label>
             <textarea id="report-text" rows="5" maxlength="2000" placeholder="For example: There is a pothole near the bus stop."></textarea>
             <p class="field-hint">You can edit the speech transcription. Up to 2,000 characters.</p>
           </div>
+          <section id="spoken-area-lock" class="spoken-area-lock" hidden aria-live="polite">
+            <div><strong>Complaint Area Locked:</strong> <span id="spoken-area-lock-text"></span> <span class="spoken-area-source">(Detected from Voice)</span></div>
+            <div class="spoken-area-actions"><a id="spoken-area-portal" href="#" target="_blank" rel="noopener" hidden>Matched municipal portal</a><button id="edit-spoken-area" class="button button-secondary" type="button">Edit Area</button></div>
+          </section>
           <p class="submit-error" id="submit-error" role="alert" hidden></p>
           <div class="submit-step-heading"><p class="panel-kicker">Step 4</p><h2>Submit Complaint</h2></div>
           <p class="report-honesty-note">Submit Complaint sends your name, contact details, report, and confirmed location to the OoruVoice backend to prepare the portal form. It is submitted only if you approve on the next screen. Use real personal details only with a parent or guardian's help.</p>

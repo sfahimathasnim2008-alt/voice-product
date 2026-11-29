@@ -64,24 +64,77 @@
     const nextTheme = validTheme(event.newValue) ? event.newValue : (systemPrefersDark ? "dark" : "light");
     applyTheme(nextTheme, false);
   });
+
+  // Shared, keyboard-free voice navigation mounted on every page that loads app.js.
+  document.addEventListener("DOMContentLoaded", function () {
+    if (document.getElementById("ooruvoice-global-voice")) return;
+    const onPagesRoute = /\/pages\//i.test(window.location.pathname);
+    const pagePrefix = onPagesRoute ? "" : "pages/";
+    const bar = document.createElement("aside");
+    bar.id = "ooruvoice-global-voice";
+    bar.setAttribute("aria-label", "Voice assistant");
+    bar.style.cssText = "position:fixed;z-index:10000;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:10px 14px;border-radius:999px;background:#123b43;color:#fff;box-shadow:0 8px 28px #0004;font:600 14px/1.35 system-ui,sans-serif";
+    const button = document.createElement("button");
+    button.type = "button"; button.textContent = "🎙 Say a command";
+    button.setAttribute("aria-label", "Start voice assistant");
+    button.style.cssText = "border:0;border-radius:999px;background:#f1c75b;color:#182b2e;padding:10px 15px;font:700 14px system-ui;cursor:pointer;white-space:nowrap";
+    const hint = document.createElement("span");
+    hint.textContent = "Report issue · Check status · Dashboard · Dark mode";
+    hint.setAttribute("role", "status"); hint.setAttribute("aria-live", "polite");
+    bar.append(button, hint); document.body.appendChild(bar);
+
+    function say(message, onEnd) {
+      hint.textContent = message;
+      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { if (onEnd) onEnd(); return; }
+      window.speechSynthesis.cancel();
+      const speech = new SpeechSynthesisUtterance(message); speech.lang = "en-IN"; if (onEnd) speech.onend = onEnd; window.speechSynthesis.speak(speech);
+    }
+    function startDemo() {
+      const demoButton = document.getElementById("judge-demo-login");
+      if (demoButton) { demoButton.click(); return; }
+      if (window.OoruVoice && window.OoruVoice.saveUser) {
+        window.OoruVoice.saveUser({ name: "Demo Commuter", contact: "9876543210", mobile: "9876543210", area: "Bengaluru / Chennai", email: "judge@ooruvoice.demo", accountId: "demo-commuter", isGuest: true });
+      }
+      window.location.href = pagePrefix + "dashboard.html";
+    }
+    function navigate(target, message) {
+      let navigated = false;
+      const go = function () { if (navigated) return; navigated = true; window.location.href = pagePrefix + target; };
+      say(message, go);
+      window.setTimeout(go, 3000);
+    }
+    button.addEventListener("click", function () {
+      const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!Recognition) { say("Voice recognition is not available in this browser."); return; }
+      const recognition = new Recognition(); recognition.lang = "en-IN"; recognition.continuous = false; recognition.interimResults = false;
+      button.textContent = "Listening…"; hint.textContent = "Say: Report issue, Check status, Open dashboard, or Dark mode.";
+      recognition.onresult = function (event) {
+        const command = String(event.results[0][0].transcript || "").toLowerCase();
+        button.textContent = "🎙 Say a command";
+        if (/\b(start demo|guest login|demo login|judge demo)\b/.test(command)) say("Starting the guest demo.", startDemo);
+        else if (/\b(dark mode|turn dark|enable dark)\b/.test(command)) { window.OoruVoiceTheme.setTheme("dark"); say("Dark mode is on."); }
+        else if (/\b(light mode|turn light|enable light)\b/.test(command)) { window.OoruVoiceTheme.setTheme("light"); say("Light mode is on."); }
+        else if (/\b(track report|check status|status)\b/.test(command)) navigate("tracking.html", "Opening report tracking.");
+        else if (/\b(open dashboard|dashboard)\b/.test(command)) navigate("dashboard.html", "Opening the dashboard.");
+        else if (/\b(report issue|new report|start report)\b/.test(command)) {
+          const languages = { english: ["en-IN", "English"], hindi: ["hi-IN", "हिन्दी"], tamil: ["ta-IN", "தமிழ்"], kannada: ["kn-IN", "ಕನ್ನಡ"], telugu: ["te-IN", "తెలుగు"], malayalam: ["ml-IN", "മലയാളം"] };
+          const selected = Object.keys(languages).find(function (name) { return command.includes(name); });
+          const saved = window.OoruVoice && window.OoruVoice.getSelectedLanguage ? window.OoruVoice.getSelectedLanguage() : null;
+          const language = selected ? languages[selected] : saved ? [saved.code, saved.label] : ["en-IN", "English"];
+          if (window.OoruVoice && window.OoruVoice.saveSelectedLanguage) window.OoruVoice.saveSelectedLanguage(language[0], language[1]);
+          navigate("report.html", "Opening a new report in " + language[1] + ".");
+        } else if (/read neighborhood alerts|neighborhood alerts/.test(command)) navigate("dashboard.html", "Opening neighborhood alerts.");
+        else say("I didn't catch that. Say report issue, check status, open dashboard, or dark mode.");
+      };
+      recognition.onerror = function () { button.textContent = "🎙 Say a command"; say("I couldn't hear that command. Please try again."); };
+      recognition.onend = function () { button.textContent = "🎙 Say a command"; };
+      try { recognition.start(); } catch (error) { button.textContent = "🎙 Say a command"; say("Voice input could not start. Try again."); }
+    });
+  });
 })();
 
 const API_BASE_URL = "http://127.0.0.1:8000";
 const OFFICIAL_PORTAL_URL = "https://erp.chennaicorporation.gov.in/pgr/";
-
-window.OoruVoiceApi = window.OoruVoiceApi || {
-  baseUrl: API_BASE_URL,
-  async request(path, options) {
-    const response = await fetch(this.baseUrl.replace(/\/$/, "") + path, options || {});
-    let data = null;
-    try { data = await response.json(); } catch (error) { data = null; }
-    if (!response.ok) {
-      const detail = data && (data.detail || data.message);
-      throw new Error(detail || "Backend request failed (" + response.status + ")");
-    }
-    return data;
-  }
-};
 
 /* Shared browser storage helpers for OoruVoice pages. */
 (function () {
@@ -212,6 +265,12 @@ window.OoruVoiceApi = window.OoruVoiceApi || {
   document.addEventListener("DOMContentLoaded", function () {
     const loginForm = document.getElementById("existing-login-form");
     if (!loginForm) return;
+
+    const judgeDemoButton = document.getElementById("judge-demo-login");
+    if (judgeDemoButton) judgeDemoButton.addEventListener("click", function () {
+      const profile = { name: "Demo Commuter", contact: "9876543210", mobile: "9876543210", area: "Bengaluru / Chennai", email: "judge@ooruvoice.demo", accountId: "demo-commuter", isGuest: true };
+      if (window.OoruVoice && window.OoruVoice.saveUser(profile)) window.location.href = "pages/dashboard.html";
+    });
 
     document.querySelectorAll("[data-password-toggle]").forEach(function (button) {
       const input = document.getElementById(button.dataset.passwordToggle);

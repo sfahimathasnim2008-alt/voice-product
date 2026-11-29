@@ -4,7 +4,6 @@
 
   const CHENNAI_START = [13.0827, 80.2707];
   const REPORTS_KEY = "ooruVoice.sampleReports";
-  const API_ROOT = (typeof API_BASE_URL === "string" ? API_BASE_URL : "http://127.0.0.1:8000").replace(/\/$/, "");
   const SAMPLE_REPORTS = [
     {
       id: "OV-2026-101",
@@ -107,95 +106,22 @@
     }
   }
 
-  function categorySlug(value) {
-    const normalized = String(value || "other").trim().toLowerCase();
-    const aliases = {
-      "pothole / road damage": "pothole",
-      "garbage accumulation": "garbage",
-      "water leakage": "water_leakage",
-      "streetlight": "streetlight",
-      "streetlight / electricity": "streetlight",
-      "electricity / streetlight": "streetlight",
-      "blocked drainage": "drainage",
-      "other": "other"
-    };
-    return aliases[normalized] || normalized.replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
-  }
-
-  function fromBackendReport(report) {
-    if (!report || typeof report !== "object") return null;
-    const categories = {
-      pothole: "Pothole / Road damage",
-      garbage: "Garbage accumulation",
-      water_leakage: "Water leakage",
-      streetlight: "Electricity / Streetlight",
-      drainage: "Blocked drainage",
-      other: "Other"
-    };
-    const backendCategory = String(report.category || "other");
-    return Object.assign({}, report, {
-      id: String(report.id || ""),
-      category: categories[backendCategory] || backendCategory,
-      location: {
-        address: report.location_text || (report.location && report.location.address) || "",
-        latitude: report.latitude ?? (report.location && report.location.latitude),
-        longitude: report.longitude ?? (report.location && report.location.longitude)
-      },
-      timestamp: report.created_at || report.timestamp || "",
-      statusHistory: (report.status_history || report.statusHistory || []).map(function (entry) {
-        return {
-          timestamp: entry.updated_at || entry.timestamp || "",
-          status: entry.status || "",
-          note: entry.note || "",
-          updated_by: entry.updated_by || ""
-        };
-      }),
-      sampleData: false
-    });
-  }
-
-  async function apiRequest(path, options) {
-    if (window.OoruVoiceApi && window.OoruVoiceApi.request) {
-      return window.OoruVoiceApi.request(path, Object.assign({
-        headers: { "Accept": "application/json", "Content-Type": "application/json" }
-      }, options || {}));
-    }
-    const response = await fetch(API_ROOT + path, Object.assign({
-      headers: { "Accept": "application/json", "Content-Type": "application/json" }
-    }, options || {}));
-    if (!response.ok) throw new Error("Backend request failed (" + response.status + ")");
-    return response.status === 204 ? null : response.json();
-  }
-
-  async function refreshReportsFromBackend() {
-    const response = await apiRequest("/api/reports");
-    if (!Array.isArray(response)) throw new Error("Unexpected reports response");
-    const backendReports = response.map(fromBackendReport).filter(Boolean);
-    try {
-      const localReports = getStoredReports();
-      const merged = new Map(localReports.filter(function (report) { return report && report.id; })
-        .map(function (report) { return [String(report.id), report]; }));
-      backendReports.forEach(function (report) {
-        const existing = merged.get(report.id) || {};
-        const combined = Object.assign({}, existing, report);
-        if (!combined.timestamp) combined.timestamp = existing.timestamp || "";
-        if (!combined.statusHistory || !combined.statusHistory.length) combined.statusHistory = existing.statusHistory || [];
-        if (!combined.photoEvidence && existing.photoEvidence) combined.photoEvidence = existing.photoEvidence;
-        if (!combined.reporter && existing.reporter) combined.reporter = existing.reporter;
-        merged.set(report.id, combined);
+  // Make the built-in neighborhood examples available to offline flows and voice duplicate checks.
+  try {
+    if (!localStorage.getItem(REPORTS_KEY)) {
+      const seeded = SAMPLE_REPORTS.map(function (report, index) {
+        const copy = Object.assign({}, report, { upvotes: [7, 4, 5, 3, 6, 2, 4][index] || 3, severity: index === 0 ? "High" : "Medium" });
+        return copy;
       });
-      localStorage.setItem(REPORTS_KEY, JSON.stringify(Array.from(merged.values())));
-    } catch (error) {
-      // Keep the live response usable even when browser storage is unavailable.
+      localStorage.setItem(REPORTS_KEY, JSON.stringify(seeded));
     }
-    return backendReports;
-  }
+  } catch (error) { /* The in-memory sample list still works when storage is disabled. */ }
 
   function getReportSeverity(report) {
     const upvotes = Math.max(0, Number(report && report.upvotes) || 0);
-    if (upvotes >= 3) return "High";
     const savedSeverity = String(report && report.severity || "");
     if (["High", "Medium", "Low"].includes(savedSeverity)) return savedSeverity;
+    if (upvotes >= 3) return "High";
     const category = String(report && report.category || "").toLowerCase().replace(/[^a-z]/g, "");
     if (category.includes("waterleakage") || category.includes("blockagedrainage")) return "High";
     if (category.includes("pothole") || category.includes("roaddamage")
@@ -262,20 +188,6 @@
     }
   }
 
-  function replaceStoredReport(previousId, report) {
-    if (!report || !report.id) return false;
-    try {
-      const reports = getStoredReports().filter(function (item) {
-        return !item || String(item.id) !== String(previousId);
-      });
-      reports.unshift(report);
-      localStorage.setItem(REPORTS_KEY, JSON.stringify(reports));
-      return true;
-    } catch (error) {
-      return false;
-    }
-  }
-
   function upvoteReport(reportId) {
     const report = getAllReports().find(function (item) { return item && item.id === reportId; });
     if (!report) return { ok: false, message: "That report could not be found in this browser." };
@@ -332,62 +244,10 @@
     getSampleReports: function () { return SAMPLE_REPORTS.slice(); },
     getStoredReports: getStoredReports,
     getAllReports: getAllReports,
-    normalizeBackendReport: fromBackendReport,
-    refreshFromBackend: refreshReportsFromBackend,
-    createBackendReport: async function (report) {
-      const location = report.location || {};
-      const payload = {
-        language: report.languageCode || report.language || "en",
-        description: report.description,
-        category: categorySlug(report.category),
-        location_text: location.address || report.location_text || "",
-        latitude: location.latitude ?? report.latitude ?? null,
-        longitude: location.longitude ?? report.longitude ?? null,
-        location_confirmed: Boolean(report.location_confirmed !== undefined ? report.location_confirmed : true)
-      };
-      return fromBackendReport(await apiRequest("/api/reports", { method: "POST", body: JSON.stringify(payload) }));
-    },
-    getBackendReport: async function (reportId) {
-      return fromBackendReport(await apiRequest("/api/reports/" + encodeURIComponent(reportId)));
-    },
-    classifyText: async function (text, language) {
-      return apiRequest("/api/ai/classify", { method: "POST", body: JSON.stringify({ text: text, language: language || "en" }) });
-    },
-    reviewBackendGroup: async function (group, decision) {
-      const payload = {
-        title: group.suggested_title || group.title || "Related community reports",
-        category: categorySlug(group.category),
-        report_ids: group.report_ids || (group.reports || []).map(function (report) { return report.id; }),
-        decision: decision,
-        reviewed_by: "community-reviewer"
-      };
-      function persistLocalReview() {
-        const saved = JSON.parse(localStorage.getItem("ooruVoice.groupReviews") || "[]");
-        const key = payload.report_ids.slice().sort().join("|");
-        const existing = saved.findIndex(function (item) { return item.key === key; });
-        const review = { key: key, decision: decision, title: payload.title, category: payload.category, report_ids: payload.report_ids, reviewed_at: new Date().toISOString() };
-        if (existing >= 0) saved[existing] = review;
-        else saved.unshift(review);
-        localStorage.setItem("ooruVoice.groupReviews", JSON.stringify(saved));
-      }
-      try {
-        const response = await apiRequest("/api/groups/review", { method: "POST", body: JSON.stringify(payload) });
-        try { persistLocalReview(); } catch (storageError) { /* The backend review has already succeeded. */ }
-        return response;
-      } catch (error) {
-        try {
-          persistLocalReview();
-        } catch (storageError) {
-          throw error;
-        }
-        return { local_only: true, review_status: decision };
-      }
-    },
     getReportSeverity: getReportSeverity,
     getReportSlaHours: getReportSlaHours,
     getReportSlaInfo: getReportSlaInfo,
     saveReport: saveStoredReport,
-    replaceReportId: replaceStoredReport,
     upvoteReport: upvoteReport,
     hasCurrentUserUpvoted: hasCurrentUserUpvoted
   };
@@ -400,12 +260,6 @@
     });
     return Array.from(reportsById.values());
   }
-
-  document.addEventListener("DOMContentLoaded", function () {
-    refreshReportsFromBackend().catch(function () {
-      // Browser samples and saved reports remain the offline fallback.
-    });
-  });
 
   document.addEventListener("DOMContentLoaded", function () {
     if (!document.getElementById("review-form")) return;
@@ -427,24 +281,6 @@
     let map = null;
     let marker = null;
     let confirmedCoordinates = null;
-    let classifyTimer = null;
-
-    description.addEventListener("input", function () {
-      window.clearTimeout(classifyTimer);
-      classifyTimer = window.setTimeout(async function () {
-        if (category.value || description.value.trim().length < 3 || !window.OoruVoiceReports.classifyText) return;
-        try {
-          const result = await window.OoruVoiceReports.classifyText(description.value.trim(), "en");
-          const option = Array.from(category.options).find(function (item) {
-            return categorySlug(item.value) === categorySlug(result.suggested_category);
-          });
-          if (option && !category.value) category.value = option.value;
-          saveCurrentDraft();
-        } catch (error) {
-          // Classification is optional; leave the local review flow available.
-        }
-      }, 500);
-    });
 
     const draft = window.OoruVoice ? window.OoruVoice.getDraftReport() : null;
     if (draft && typeof draft.transcript === "string") description.value = draft.transcript;
@@ -603,7 +439,7 @@
     category.addEventListener("change", saveCurrentDraft);
     address.addEventListener("input", saveCurrentDraft);
 
-    form.addEventListener("submit", async function (event) {
+    form.addEventListener("submit", function (event) {
       event.preventDefault();
       submitError.hidden = true;
       if (!showFieldErrors()) return;
@@ -611,7 +447,7 @@
       const reports = getStoredReports();
       const selectedLanguage = window.OoruVoice ? window.OoruVoice.getSelectedLanguage() : null;
       const submittedAt = new Date().toISOString();
-      let sampleReport = {
+      const sampleReport = {
         id: makeSampleId(reports),
         timestamp: submittedAt,
         description: description.value.trim(),
@@ -633,22 +469,6 @@
       } catch (error) {
         submitError.hidden = false;
         return;
-      }
-
-      try {
-        const localReportId = sampleReport.id;
-        const backendReport = await window.OoruVoiceReports.createBackendReport(Object.assign({}, sampleReport, {
-          location_confirmed: true
-        }));
-        sampleReport = Object.assign(sampleReport, backendReport, {
-          location: { address: backendReport.location.address, latitude: confirmedCoordinates.lat, longitude: confirmedCoordinates.lng },
-          timestamp: submittedAt,
-          statusHistory: backendReport.statusHistory,
-          sampleData: false
-        });
-        window.OoruVoiceReports.replaceReportId(localReportId, sampleReport);
-      } catch (error) {
-        // The report is already saved locally; retain the sample ID when the API is unavailable.
       }
 
       reportIdOutput.textContent = sampleReport.id;
@@ -701,32 +521,57 @@
       container.appendChild(row);
     }
 
+    const voiceStatusButton = document.getElementById("tracking-voice-status");
+    if (voiceStatusButton) voiceStatusButton.addEventListener("click", function () {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { message.hidden = false; message.textContent = "Voice recognition is unavailable. Enter the report ID above."; return; }
+      const recognition = new SR();
+      const userLanguage = window.OoruVoice && window.OoruVoice.getSelectedLanguage ? window.OoruVoice.getSelectedLanguage() : null;
+      recognition.lang = userLanguage && userLanguage.code || "en-IN"; recognition.interimResults = false;
+      voiceStatusButton.textContent = "Listening for your report ID…";
+      recognition.onresult = function (event) {
+        const query = event.results[0][0].transcript;
+        const reports = window.OoruVoiceReports.getAllReports();
+        const spokenId = query.match(/(?:RPT|OV)[- ]?[A-Z0-9-]+/i);
+        if (/read neighborhood alerts|neighborhood alerts/i.test(query)) {
+          const active = reports.filter(function (item) { return !/resolved|closed/i.test(item.status || ""); }).sort(function (a, b) {
+            const rank = function (item) { return window.OoruVoiceReports.getReportSeverity(item) === "High" ? 2 : 1; };
+            return rank(b) - rank(a) || (Number(b.upvotes) || 0) - (Number(a.upvotes) || 0);
+          }).slice(0, 3);
+          const briefing = active.length ? "Top neighborhood alerts. " + active.map(function (item, index) { return (index + 1) + ". " + window.OoruVoiceReports.getReportSeverity(item) + " priority " + item.category + " near " + ((item.location && item.location.address) || "an unlisted location") + "."; }).join(" ") : "There are no active neighborhood alerts right now.";
+          speakStatus(briefing); return;
+        }
+        const currentUser = window.OoruVoice && window.OoruVoice.getUser ? window.OoruVoice.getUser() : null;
+        let report = spokenId ? reports.find(function (item) { return item.id.toLowerCase() === spokenId[0].replace(/ /g, "-").toLowerCase(); }) : null;
+        if (!report) {
+          const owned = reports.filter(function (item) { return !item.sampleData && item.reporter && currentUser && item.reporter.id === currentUser.accountId; });
+          const recent = owned.length ? owned : reports.filter(function (item) { return !item.sampleData; });
+          report = recent.slice().sort(function (a,b) { return new Date(b.timestamp)-new Date(a.timestamp); })[0];
+        }
+        if (!report) { message.hidden = false; message.textContent = "No matching report found. Please say its Report ID again."; return; }
+        reportIdInput.value = report.id; trackingForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+        const resolved = /resolved|closed/i.test(report.status || "");
+        speakStatus("Report " + report.id + " is " + report.status + ". " + (resolved ? "No further action is needed." : "It is awaiting review or municipal action."));
+      };
+      recognition.onend = function () { voiceStatusButton.textContent = "🎙 Listen to Updates / Ask Status"; };
+      recognition.onerror = recognition.onend; recognition.start();
+    });
+
+    function speakStatus(text) {
+      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+      window.speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(text); utterance.lang = "en-IN"; window.speechSynthesis.speak(utterance);
+    }
+
     trackingForm.addEventListener("submit", function (event) {
       event.preventDefault();
       const requestedId = reportIdInput.value.trim().toUpperCase();
       const reports = window.OoruVoiceReports ? window.OoruVoiceReports.getAllReports() : [];
-      let report = reports.find(function (item) {
+      const report = reports.find(function (item) {
         return item && typeof item.id === "string" && item.id.toUpperCase() === requestedId;
       });
 
       result.replaceChildren();
       result.hidden = true;
-
-      (async function () {
-        try {
-          const liveReport = await window.OoruVoiceReports.getBackendReport(requestedId);
-          const localReport = report;
-          report = Object.assign({}, localReport || {}, liveReport);
-          if (!report.timestamp && localReport) report.timestamp = localReport.timestamp;
-          window.OoruVoiceReports.saveReport(report);
-        } catch (error) {
-          // Fall back to the browser copy for sample IDs and offline use.
-        }
-
-        renderTrackingReport(report);
-      })();
-
-      function renderTrackingReport(report) {
 
       if (!report) {
         message.hidden = false;
@@ -769,6 +614,10 @@
       addDetail(details, "Category", report.category);
       addDetail(details, "Description", report.description);
       addDetail(details, "Confirmed area", report.location && report.location.address);
+      addBadgeDetail(details, "Area / Neighborhood", report.spoken_area || (report.location && report.location.spoken_area) || (report.location && report.location.address), "area-neighborhood-badge");
+      addDetail(details, "Ward / Zone", report.ward_or_zone || (report.location && report.location.ward_or_zone));
+      addDetail(details, "Location source", report.location_source || (report.location && report.location.location_source));
+      addDetail(details, "Municipal portal", report.municipal_portal_name || (report.location && report.location.municipal_portal_name));
       addDetail(details, "Language", report.language);
       addDetail(details, "Current status", report.status);
       addDetail(details, "Official Government Reference ID", report.gov_reference_id || (hasLegacySimulation ? "Prototype only: " + report.officialPortalReferenceId : "Not received"));
@@ -913,10 +762,6 @@
       result.append(timelineTitle, timeline);
       result.hidden = false;
       result.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
     });
-    if (requestedReportId) window.setTimeout(function () {
-      trackingForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    }, 0);
   });
 })();
