@@ -24,18 +24,6 @@
     const relatedList = document.getElementById("related-groups");
     let allReports = window.OoruVoiceReports.getAllReports();
     let groups = [];
-    let liveSummary = null;
-    let backendSuggestionsLoaded = false;
-
-    function filterReviewedGroups(items) {
-      let savedReviews = [];
-      try { savedReviews = JSON.parse(localStorage.getItem("ooruVoice.groupReviews") || "[]"); } catch (error) { savedReviews = []; }
-      const reviewed = new Set(savedReviews.map(function (review) { return review && review.key; }).filter(Boolean));
-      return items.filter(function (group) {
-        const ids = group.report_ids || (group.reports || []).map(function (report) { return report.id; });
-        return !reviewed.has(ids.slice().sort().join("|"));
-      });
-    }
     const currentUser = window.OoruVoice && window.OoruVoice.getUser ? window.OoruVoice.getUser() : null;
     const userName = document.getElementById("dashboard-user-name");
     const logoutButton = document.getElementById("dashboard-logout");
@@ -75,60 +63,10 @@
     }
 
     function updateSummaryCounts() {
-      if (liveSummary) {
-        document.getElementById("total-count").textContent = String(liveSummary.total_reports);
-        const statuses = liveSummary.by_status || {};
-        const closed = Object.keys(statuses).filter(function (status) {
-          return status.toLowerCase() === "resolved" || status.toLowerCase() === "closed";
-        }).reduce(function (sum, status) { return sum + Number(statuses[status] || 0); }, 0);
-        document.getElementById("open-count").textContent = String(Math.max(0, Number(liveSummary.total_reports) - closed));
-      } else {
-        document.getElementById("total-count").textContent = String(allReports.length);
-        document.getElementById("open-count").textContent = String(allReports.filter(isOpen).length);
-      }
-      if (!backendSuggestionsLoaded) groups = findRelatedGroups(allReports);
+      document.getElementById("total-count").textContent = String(allReports.length);
+      document.getElementById("open-count").textContent = String(allReports.filter(isOpen).length);
+      groups = findRelatedGroups(allReports);
       document.getElementById("related-count").textContent = String(groups.length);
-    }
-
-    async function refreshLiveDashboard() {
-      const api = window.OoruVoiceApi;
-      if (!api || !api.request) return;
-      const requests = await Promise.allSettled([
-        api.request("/api/dashboard/summary"),
-        api.request("/api/groups/suggestions")
-      ]);
-      if (requests[0].status === "fulfilled") {
-        liveSummary = requests[0].value;
-        const normalizer = window.OoruVoiceReports.normalizeBackendReport;
-        allReports = (liveSummary.recent_reports || []).map(function (report) {
-          return normalizer ? normalizer(report) : report;
-        }).filter(Boolean);
-      }
-      if (requests[1].status === "fulfilled") {
-        const normalizer = window.OoruVoiceReports.normalizeBackendReport;
-        const suggestions = requests[1].value && requests[1].value.suggestions;
-        if (Array.isArray(suggestions)) {
-          backendSuggestionsLoaded = true;
-          groups = filterReviewedGroups(suggestions.map(function (group) {
-            const categoryLabels = {
-              pothole: "Pothole / Road damage",
-              garbage: "Garbage accumulation",
-              water_leakage: "Water leakage",
-              streetlight: "Electricity / Streetlight",
-              drainage: "Blocked drainage",
-              other: "Other"
-            };
-            return Object.assign({}, group, {
-              category: categoryLabels[group.category] || normalizeCategory(group.category),
-              reports: (group.reports || []).map(function (report) { return normalizer ? normalizer(report) : report; }).filter(Boolean)
-            });
-          }));
-        }
-      }
-      refreshStatusOptions();
-      updateSummaryCounts();
-      renderReports();
-      renderRelatedGroups();
     }
 
     let map = null;
@@ -195,11 +133,16 @@
       const severity = window.OoruVoiceReports.getReportSeverity(report);
       const upvotes = Math.max(0, Number(report.upvotes) || 0);
       addFact(facts, "Confirmed area", report.location && report.location.address);
+      addBadgeFact(facts, "Area / Neighborhood", report.spoken_area || (report.location && report.location.spoken_area) || (report.location && report.location.address), "area-neighborhood-badge");
+      addFact(facts, "Ward / Zone", report.ward_or_zone || (report.location && report.location.ward_or_zone));
+      addFact(facts, "Location source", report.location_source || (report.location && report.location.location_source));
       addFact(facts, "Language", report.language);
       addFact(facts, "Reported", formatDate(report.timestamp));
       addBadgeFact(facts, "Severity", severity, "severity-badge severity-" + severity.toLowerCase());
       addFact(facts, "SLA target window", sla.label + " (target " + sla.hours + " hrs)", sla.isOverdue ? "sla-window is-overdue" : (sla.isResolved ? "sla-window is-resolved" : "sla-window"));
       addFact(facts, "Community upvotes", String(upvotes));
+      addBadgeFact(facts, "Priority", severity + " Priority", "severity-badge severity-" + severity.toLowerCase());
+      addFact(facts, "Commuter support", upvotes + " commuters reported this");
       addFact(facts, "Community priority score (demo)", String(getPriorityScore(report)));
       card.append(top, category, description, facts);
       return card;
@@ -270,9 +213,7 @@
       if (!groups.length) {
         const item = document.createElement("p");
         item.className = "no-related-groups";
-        item.textContent = backendSuggestionsLoaded
-          ? "No suggested report groups are available for review."
-          : "No nearby, same-category sample reports currently meet the suggestion rule.";
+        item.textContent = "No nearby, same-category sample reports currently meet the suggestion rule.";
         relatedList.appendChild(item);
         return;
       }
@@ -291,29 +232,6 @@
           list.appendChild(item);
         });
         card.append(heading, explanation, list);
-        if ((group.report_ids && group.report_ids.length >= 2 || group.reports && group.reports.length >= 2)
-          && window.OoruVoiceReports.reviewBackendGroup) {
-          const actions = document.createElement("div");
-          actions.className = "related-group-actions";
-          ["approved", "rejected"].forEach(function (decision) {
-            const button = document.createElement("button");
-            button.type = "button";
-            button.className = "button button-outline";
-            button.textContent = decision === "approved" ? "Approve group" : "Reject group";
-            button.addEventListener("click", async function () {
-              button.disabled = true;
-              try {
-                await window.OoruVoiceReports.reviewBackendGroup(group, decision);
-                await refreshLiveDashboard();
-              } catch (error) {
-                button.disabled = false;
-                explanation.textContent = "The review could not be saved to the backend. Try again when the service is available.";
-              }
-            });
-            actions.appendChild(button);
-          });
-          card.appendChild(actions);
-        }
         relatedList.appendChild(card);
       });
     }
@@ -324,12 +242,53 @@
     updateSummaryCounts();
     renderReports();
     renderRelatedGroups();
-    refreshLiveDashboard();
-    window.addEventListener("storage", function (event) {
-      if (!event.key || event.key === "ooruVoice.sampleReports") {
-        refreshDashboardData();
-        refreshLiveDashboard();
+    const voiceStatusButton = document.getElementById("dashboard-voice-status");
+    if (voiceStatusButton) voiceStatusButton.addEventListener("click", function () {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { window.alert("Voice recognition is unavailable here. Use Track a Report instead."); return; }
+      const recognition = new SR();
+      const userLanguage = window.OoruVoice && window.OoruVoice.getSelectedLanguage ? window.OoruVoice.getSelectedLanguage() : null;
+      recognition.lang = userLanguage && userLanguage.code || "en-IN"; recognition.interimResults = false;
+      voiceStatusButton.textContent = "Listening for your report ID…";
+      recognition.onresult = function (event) {
+        const query = event.results[0][0].transcript;
+        const id = query.match(/(?:RPT|OV)[- ]?[A-Z0-9-]+/i);
+        if (/read neighborhood alerts|neighborhood alerts/i.test(query)) {
+          const alerts = allReports.filter(function (item) { return isOpen(item); }).sort(function (a, b) {
+            const priority = function (item) { return window.OoruVoiceReports.getReportSeverity(item) === "High" ? 2 : 1; };
+            return priority(b) - priority(a) || (Number(b.upvotes) || 0) - (Number(a.upvotes) || 0);
+          }).slice(0, 3);
+          if (!alerts.length) { sayVoice("There are no active neighborhood alerts right now."); return; }
+          const briefing = "Top neighborhood alerts. " + alerts.map(function (item, index) {
+            return (index + 1) + ". " + window.OoruVoiceReports.getReportSeverity(item) + " priority " + item.category + " near " + ((item.location && item.location.address) || "an unlisted location") + ". " + item.description;
+          }).join(" ");
+          sayVoice(briefing); document.getElementById("recent-title").scrollIntoView({ behavior: "smooth" }); return;
+        }
+        let report = id ? allReports.find(function (item) { return item.id.toLowerCase() === id[0].replace(/ /g, "-").toLowerCase(); }) : null;
+        if (!report) {
+          const userReports = allReports.filter(function (item) { return !item.sampleData && item.reporter && currentUser && item.reporter.id === currentUser.accountId; });
+          const candidates = userReports.length ? userReports : allReports.filter(function (item) { return !item.sampleData; });
+          report = candidates.slice().sort(function (a, b) { return new Date(b.timestamp) - new Date(a.timestamp); })[0];
+        }
+        if (!report) { sayVoice("I could not find a report for this account yet."); return; }
+        const next = isResolved(report) ? "No further action is needed." : "Your report is open and awaiting municipal review or action.";
+        sayVoice("Your latest report, " + report.id + ", is " + report.status + ". " + next);
+        categoryFilter.value = ""; statusFilter.value = ""; renderReports();
+        const card = Array.from(reportList.children).find(function (item) { return item.textContent.includes(report.id); });
+        if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
+      };
+      recognition.onerror = function () { voiceStatusButton.textContent = "🎙 Listen to Updates / Ask Status"; };
+      recognition.onend = function () { voiceStatusButton.textContent = "🎙 Listen to Updates / Ask Status"; };
+      recognition.start();
+    });
+
+    function sayVoice(text) {
+      if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
+        window.speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(text); utterance.lang = "en-IN"; window.speechSynthesis.speak(utterance);
       }
+    }
+    window.addEventListener("storage", function (event) {
+      if (!event.key || event.key === "ooruVoice.sampleReports") refreshDashboardData();
     });
 
     function isResolved(report) {
@@ -364,10 +323,10 @@
         });
         if (nearby.length > 1) {
           nearby.forEach(function (report) { usedIds.add(report.id); });
-          related.push({ category: anchor.category, reports: nearby, report_ids: nearby.map(function (report) { return report.id; }) });
+          related.push({ category: anchor.category, reports: nearby });
         }
       });
-      return filterReviewedGroups(related);
+      return related;
     }
 
     function distanceMeters(first, second) {

@@ -28,7 +28,13 @@
     const stopButton = document.getElementById("stop-recording");
     const retryButton = document.getElementById("retry-recording");
     const status = document.getElementById("speech-status");
+    const severityBadge = document.getElementById("severity-priority");
+    const voiceConfirmStatus = document.getElementById("voice-confirmation-status");
     const reportText = document.getElementById("report-text");
+    const areaLockCard = document.getElementById("spoken-area-lock");
+    const areaLockText = document.getElementById("spoken-area-lock-text");
+    const areaLockPortal = document.getElementById("spoken-area-portal");
+    const editAreaButton = document.getElementById("edit-spoken-area");
     const category = document.getElementById("report-category");
     const address = document.getElementById("report-address");
     const locationMessage = document.getElementById("location-message");
@@ -65,43 +71,237 @@
     let marker = null;
     let selectedPoint = null;
     let lockedLocation = null;
+    let deviceGPSPoint = null;
     let photoEvidence = null;
     let photoPreviewUrl = "";
     let isProcessingPhoto = false;
     let photoReadToken = 0;
     let activePortalReport = null;
     let portalPermissionState = "none";
-    let classificationTimer = null;
-    let latestClassification = null;
+    let parsedVoice = false;
+    let parsedVoiceResult = null;
+    let duplicateVoiceOffered = false;
+    let areaMetadata = { spoken_area: null, ward_or_zone: null, city: null, location_source: null, municipal_portal_name: null, municipal_portal_url: null };
+    let nearbyComplaints = [];
 
-    function scheduleClassification(text) {
-      window.clearTimeout(classificationTimer);
-      const cleanText = String(text || "").trim();
-      if (cleanText.length < 3 || !window.OoruVoiceReports || !window.OoruVoiceReports.classifyText) return;
-      classificationTimer = window.setTimeout(async function () {
+    function localVoiceParse(transcript) {
+      const text = transcript.toLowerCase();
+      const rules = [
+        ["Streetlight Outage", "Streetlight", /street.?light|light.*(off|not|work|aagala)|vela aagala/],
+        ["Waterlogging / Drainage", "Blocked drainage", /waterlog|flood|drain|manhole|stagnant|overflow/],
+        ["Traffic Signal / Signage", "Other", /signal|signage|sign board/],
+        ["Garbage / Obstruction", "Garbage accumulation", /garbage|trash|waste|rubbish|debris/],
+        ["Pothole / Road Damage", "Pothole / Road damage", /pothole|road damage|road broken|kuzhi/]
+      ];
+      const match = rules.find(function (rule) { return rule[2].test(text); });
+      const placeMatch = transcript.match(/(?:near|at|in|around|on)\s+([\w .'-]+?)(?:\s+(?:has|is|there|big|with|and)\b|[,.;]|$)/i);
+      const suffixPlace = transcript.match(/([\w][\w .'-]{1,90}?)\s*[-–]\s*la\b/i);
+      const issuePosition = transcript.search(/\b(?:pothole|street.?light|light|drain|garbage|trash|signal|flood|waterlogging|broken)\b/i);
+      const beforeIssue = issuePosition > 0 ? transcript.slice(0, issuePosition).replace(/\b(?:there is|there's|a|an|the|issue|problem|near|at|in|on)\b/gi, " ").trim() : "";
+      const landmark = placeMatch ? placeMatch[1].trim() : suffixPlace ? suffixPlace[1].replace(/\b(?:street.?light|pothole|broken|issue|problem|near|at|in|on)\b/gi, " ").trim() : beforeIssue;
+      const questions = {
+        "ta-IN": ["சாலையில் என்ன பிரச்சினை தெரிகிறது?", "இந்தப் பிரச்சினை எந்தத் தெரு அல்லது இடத்திற்கு அருகில் உள்ளது?"],
+        "kn-IN": ["ರಸ್ತೆಯಲ್ಲಿ ಯಾವ ಸಮಸ್ಯೆ ಕಾಣುತ್ತಿದೆ?", "ಈ ಸಮಸ್ಯೆ ಯಾವ ರಸ್ತೆ ಅಥವಾ ಸ್ಥಳದ ಬಳಿ ಇದೆ?"],
+        "hi-IN": ["सड़क पर आपको क्या समस्या दिख रही है?", "यह समस्या किस सड़क या जगह के पास है?"],
+        "te-IN": ["రోడ్డుపై మీరు ఏ సమస్యను చూస్తున్నారు?", "ఈ సమస్య ఏ వీధి లేదా ప్రాంతం దగ్గర ఉంది?"],
+        "ml-IN": ["റോഡിൽ എന്ത് പ്രശ്നമാണ് കാണുന്നത്?", "ഈ പ്രശ്നം ഏത് വഴിയുടെയോ സ്ഥലത്തിന്റെയോ സമീപമാണ്?"]
+      }[language && language.code] || ["What problem are you seeing on the road?", "Which street or landmark is this issue near?"];
+      return {
+        category: match ? match[0] : "Pothole / Road Damage",
+        localCategory: match ? match[1] : "Pothole / Road damage",
+        landmark: landmark,
+        clean_english_summary: "A " + (match ? match[0].toLowerCase() : "civic issue") + " issue has been reported" + (landmark ? " near " + landmark : "") + ".",
+        severity: /open manhole|live wire|fallen tree|major flood|broken (traffic )?signal/i.test(text) ? "High" : "Medium",
+        needs_followup: !match || !landmark && !(lockedLocation && lockedLocation.point),
+        followup_question: !match ? questions[0] : questions[1],
+        spoken_confirmation: "Say Confirm to submit or Cancel to edit."
+      };
+    }
+
+    async function parseVoiceTranscript(transcript, followupTurn) {
+      if (!transcript || transcript.trim().length < 3) {
+        setSpeechStatus("I didn't catch that clearly—please repeat the street name and issue.", "error");
+        return;
+      }
+      let parsed;
+      try {
+        const response = await fetch(API_BASE_URL + "/api/ai/parse-voice", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ transcript: transcript, language: language.code,
+            latitude: deviceGPSPoint && deviceGPSPoint.lat, longitude: deviceGPSPoint && deviceGPSPoint.lng })
+        });
+        if (!response.ok) throw new Error("parse failed");
+        parsed = await response.json();
+      } catch (error) { parsed = localVoiceParse(transcript); }
+      if (!parsed.spoken_area && parsed.landmark) {
         try {
-          latestClassification = await window.OoruVoiceReports.classifyText(cleanText, language && language.code ? language.code : "en");
-          if (!category.value) {
-            const suggested = String(latestClassification.suggested_category || "").toLowerCase();
-            const option = Array.from(category.options).find(function (item) {
-              const value = String(item.value || "").toLowerCase();
-              return value === suggested
-                || (suggested === "pothole" && value.indexOf("pothole") >= 0)
-                || (suggested === "garbage" && value.indexOf("garbage") >= 0)
-                || (suggested === "drainage" && value.indexOf("drainage") >= 0)
-                || (suggested === "streetlight" && value.toLowerCase().indexOf("streetlight") >= 0);
-            });
-            if (option) {
-              category.value = option.value;
-              updatePrerequisites();
-              updateSubmitVisibility();
-            }
-          }
+          const resolved = await fetch(API_BASE_URL + "/api/ai/resolve-area", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ spoken_area: parsed.landmark })
+          });
+          if (resolved.ok) parsed = Object.assign({}, parsed, await resolved.json());
         } catch (error) {
-          latestClassification = null;
-          // Classification is optional; transcription and manual entry remain usable.
+          parsed.spoken_area = parsed.landmark;
+          parsed.location_source = "Spoken Area Lock";
         }
-      }, 450);
+      }
+      if (parsed.needs_followup && (followupTurn || 0) < 2) {
+        const question = parsed.followup_question || "Which street or landmark is this issue near?";
+        setSpeechStatus(question, "listening");
+        speak(question, function () { listenForFollowup(transcript, followupTurn || 0); });
+        return;
+      }
+      const categoryMap = {
+        "Pothole / Road Damage": "Pothole / Road damage",
+        "Streetlight Outage": "Streetlight",
+        "Waterlogging / Drainage": "Blocked drainage",
+        "Traffic Signal / Signage": "Other",
+        "Garbage / Obstruction": "Garbage accumulation"
+      };
+      category.value = parsed.localCategory || categoryMap[parsed.category] || category.value || "Pothole / Road damage";
+      address.value = parsed.spoken_area || parsed.landmark || address.value;
+      reportText.value = parsed.clean_english_summary || transcript;
+      severityBadge.textContent = parsed.severity + " Priority";
+      severityBadge.className = "severity-badge severity-" + String(parsed.severity || "Medium").toLowerCase();
+      severityBadge.hidden = false;
+      parsedVoice = true;
+      parsedVoiceResult = parsed;
+      areaMetadata = {
+        spoken_area: parsed.spoken_area || parsed.landmark || null,
+        ward_or_zone: parsed.ward_or_zone || null,
+        city: parsed.city || null,
+        location_source: parsed.location_source || (parsed.spoken_area ? "Spoken Area Lock" : null),
+        municipal_portal_name: parsed.municipal_portal_name || null,
+        municipal_portal_url: parsed.municipal_portal_url || null
+      };
+      category.dispatchEvent(new Event("change", { bubbles: true }));
+      updateSubmitVisibility();
+      if (areaMetadata.spoken_area) {
+        const lat = Number(parsed.resolved_lat), lng = Number(parsed.resolved_lng);
+        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+          const point = { lat: lat, lng: lng };
+          if (map) map.setView(point, 16);
+          placePin(point);
+          confirmLocation(point, "Spoken Area Lock");
+        } else {
+          lockSpokenAreaWithoutCoordinates();
+          finishVoiceReview(parsed);
+        }
+        return;
+      }
+      if (!lockedLocation && navigator.geolocation) {
+        setSpeechStatus("Getting your current location to attach to the report…", "listening");
+        navigator.geolocation.getCurrentPosition(function (position) {
+          const point = { lat: position.coords.latitude, lng: position.coords.longitude };
+          deviceGPSPoint = point;
+          if (map) map.setView(point, 17);
+          placePin(point); confirmLocation(point, "gps");
+        }, function () {
+          finishVoiceReview(parsed);
+        }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+        return;
+      }
+      finishVoiceReview(parsed);
+    }
+
+    function finishVoiceReview(parsed) {
+      const locationClause = address.value ? " near " + address.value : "";
+      const readyMessage = lockedLocation
+        ? "Ready to report " + (parsed.category || "this issue") + locationClause + ". Say Confirm to submit, say Change location to followed by a landmark to edit, or say Cancel."
+        : "I have the issue details, but need your location before submitting. Allow location access or confirm a map pin, then say Confirm.";
+      setSpeechStatus(readyMessage, "success");
+      if (lockedLocation) {
+        refreshDuplicateCheck().then(function () {
+          offerVoiceDuplicate(function () { speak(readyMessage, beginVoiceConfirmation); });
+        });
+      }
+      else speak(readyMessage);
+    }
+
+    function renderAreaLock() {
+      if (!areaLockCard || !areaMetadata.spoken_area) { if (areaLockCard) areaLockCard.hidden = true; return; }
+      const sourceLabel = areaMetadata.location_source === "Spoken Area Lock" ? "Detected from Voice" : (areaMetadata.location_source === "Manual Location" ? "Edited manually" : "Device GPS");
+      areaLockText.textContent = areaMetadata.spoken_area + " (" + sourceLabel + ")";
+      areaLockPortal.textContent = areaMetadata.municipal_portal_name
+        ? "Matched municipal portal: " + areaMetadata.municipal_portal_name
+        : "Municipal portal will be selected from the resolved city.";
+      areaLockPortal.href = areaMetadata.municipal_portal_url || "#";
+      areaLockPortal.hidden = !areaMetadata.municipal_portal_url;
+      areaLockCard.hidden = false;
+    }
+
+    function lockSpokenAreaWithoutCoordinates() {
+      lockedLocation = {
+        point: null, address: areaMetadata.spoken_area,
+        spoken_area: areaMetadata.spoken_area, ward_or_zone: areaMetadata.ward_or_zone,
+        city: areaMetadata.city, location_source: "Spoken Area Lock",
+        municipal_portal_name: areaMetadata.municipal_portal_name,
+        municipal_portal_url: areaMetadata.municipal_portal_url
+      };
+      address.value = areaMetadata.spoken_area;
+      updateMapLock(true); locationActiveBadge.hidden = false;
+      locationMessage.textContent = "Spoken area locked. Coordinates could not be resolved, so your device GPS was not substituted.";
+      locationMessage.dataset.state = "info";
+      renderAreaLock(); refreshDuplicateCheck(); updateSubmitVisibility();
+    }
+
+    function speak(message, onEnd) {
+      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { if (onEnd) onEnd(); return; }
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(message);
+      utterance.lang = language ? language.code : "en-IN";
+      if (onEnd) utterance.onend = onEnd;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function listenForFollowup(originalTranscript, turn) {
+      if (!Recognition) { setSpeechStatus("Voice input is unavailable. You can enter the missing detail manually.", "error"); return; }
+      const followup = new Recognition(); followup.lang = language.code; followup.continuous = false; followup.interimResults = false;
+      voiceConfirmStatus.hidden = false; voiceConfirmStatus.textContent = "Listening for the missing issue detail…";
+      followup.onresult = function (event) {
+        const answer = event.results[0][0].transcript.trim();
+        reportText.value = (originalTranscript + " " + answer).trim();
+        parseVoiceTranscript(reportText.value, turn + 1);
+      };
+      followup.onerror = function () { setSpeechStatus("I didn't catch that. Please repeat the issue or landmark.", "error"); };
+      try { followup.start(); } catch (error) { setSpeechStatus("Voice input could not restart. Please use the microphone button.", "error"); }
+    }
+
+    function beginVoiceConfirmation() {
+      if (!Recognition || !parsedVoice) return;
+      const CommandRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const command = new CommandRecognition(); command.lang = language.code; command.continuous = false; command.interimResults = false;
+      voiceConfirmStatus.hidden = false; voiceConfirmStatus.textContent = "Listening for 'Confirm'... (5 seconds)";
+      command.onresult = async function (event) {
+        const spoken = event.results[0][0].transcript.trim();
+        const normalized = spoken.toLowerCase();
+        const locationChange = spoken.match(/change (?:location|landmark) to\s+(.+)/i);
+        if (locationChange) {
+          address.value = locationChange[1].trim().replace(/[.!?]+$/, "");
+          try {
+            const response = await fetch(API_BASE_URL + "/api/ai/resolve-area", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ spoken_area: address.value }) });
+            if (response.ok) {
+              const resolved = await response.json();
+              areaMetadata = { spoken_area: resolved.spoken_area || address.value, ward_or_zone: resolved.ward_or_zone || null, city: resolved.city || null, location_source: "Spoken Area Lock", municipal_portal_name: resolved.municipal_portal_name || null, municipal_portal_url: resolved.municipal_portal_url || null };
+              address.value = areaMetadata.spoken_area;
+              const lat = Number(resolved.resolved_lat), lng = Number(resolved.resolved_lng);
+              if (Number.isFinite(lat) && Number.isFinite(lng)) { const point = { lat: lat, lng: lng }; if (map) map.setView(point, 16); placePin(point); const savedParsed = parsedVoiceResult; parsedVoiceResult = null; confirmLocation(point, "Spoken Area Lock"); parsedVoiceResult = savedParsed; }
+              else lockSpokenAreaWithoutCoordinates();
+            }
+          } catch (error) { areaMetadata.spoken_area = address.value; areaMetadata.location_source = "Spoken Area Lock"; lockSpokenAreaWithoutCoordinates(); }
+          voiceConfirmStatus.textContent = "Location updated. Confirming the report again.";
+          duplicateVoiceOffered = false;
+          refreshDuplicateCheck();
+          const recap = "Ready to report " + category.options[category.selectedIndex].text + " near " + address.value + ". Say Confirm to submit, say Change location to followed by a landmark, or say Cancel.";
+          setSpeechStatus(recap, "success"); speak(recap, beginVoiceConfirmation); return;
+        }
+        if (/\b(confirm|yes|submit)\b/.test(normalized)) { voiceConfirmStatus.textContent = "Confirmed. Submitting your report…"; submitButton.click(); }
+        else if (/cancel/i.test(spoken)) { voiceConfirmStatus.textContent = "Cancelled. You can edit the report and use Submit Complaint."; }
+        else voiceConfirmStatus.textContent = "I didn't hear Confirm or Cancel. You can edit and submit manually.";
+      };
+      command.onerror = function () { voiceConfirmStatus.textContent = "Voice confirmation unavailable. Use Submit Complaint when ready."; };
+      command.onend = function () { if (voiceConfirmStatus.textContent.indexOf("Listening") === 0) voiceConfirmStatus.textContent = "Listening ended. Use Submit Complaint when ready."; };
+      try { command.start(); window.setTimeout(function () { try { command.stop(); } catch (error) {} }, 5000); } catch (error) { voiceConfirmStatus.textContent = "Voice confirmation unavailable. Use Submit Complaint when ready."; }
     }
 
     function setSpeechStatus(message, state) {
@@ -129,7 +329,7 @@
     }
 
     function updatePrerequisites() {
-      const ready = Boolean(language && category.value && lockedLocation);
+      const ready = Boolean(language);
       startButton.disabled = isListening || !ready || !Recognition;
       retryButton.disabled = isListening || !ready || !Recognition;
       recordingPrerequisiteNote.hidden = ready;
@@ -170,7 +370,6 @@
             else interimText += result[0].transcript + " ";
           }
           if (!manuallyEdited) reportText.value = (finalText + interimText).trim();
-          if (!manuallyEdited) scheduleClassification(reportText.value);
           updateSubmitVisibility();
         };
         speech.onerror = function (event) {
@@ -187,7 +386,8 @@
         };
         speech.onend = function () {
           setListening(false);
-          if (status.dataset.state === "listening") setSpeechStatus("Stopped. Review or edit your report below.", "stopped");
+          if (reportText.value.trim()) parseVoiceTranscript(reportText.value.trim());
+          else if (status.dataset.state === "listening") setSpeechStatus("I didn't catch that clearly—please repeat the street name and issue.", "error");
         };
         return speech;
       } catch (error) { return null; }
@@ -311,11 +511,54 @@
 
     function findNearbyComplaints() {
       const targetCategory = normalizeCategory(category.value);
+      const area = normalizeArea(areaMetadata.spoken_area || (lockedLocation && lockedLocation.address) || "");
       return getStoredComplaints().filter(function (report) {
         if (normalizeCategory(report.category || report.issue_type) !== targetCategory) return false;
         const point = getReportPoint(report);
-        return point && distanceMeters(lockedLocation.point, point) <= 50;
+        const distanceMatch = lockedLocation && lockedLocation.point && point && distanceMeters(lockedLocation.point, point) <= 500;
+        const reportArea = normalizeArea(report.spoken_area || (report.location && (report.location.spoken_area || report.location.address)) || report.location_text || "");
+        const areaTokens = area.split(" ").filter(function (token) { return token.length > 2; });
+        const overlap = areaTokens.filter(function (token) { return reportArea.includes(token); });
+        const areaMatch = area && reportArea && (reportArea.includes(area) || area.includes(reportArea) || overlap.length >= 2 && overlap.length / Math.max(1, Math.min(areaTokens.length, 5)) >= 0.6);
+        return Boolean(distanceMatch || areaMatch);
       });
+    }
+
+    function normalizeArea(value) { return String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
+
+    function categorySlug(value) {
+      const normalized = normalizeCategory(value);
+      if (normalized.indexOf("pothole") >= 0 || normalized.indexOf("road damage") >= 0) return "pothole";
+      if (normalized.indexOf("garbage") >= 0) return "garbage";
+      if (normalized.indexOf("water") >= 0 || normalized.indexOf("drain") >= 0) return "drainage";
+      if (normalized.indexOf("streetlight") >= 0 || normalized.indexOf("electricity") >= 0) return "streetlight";
+      return "other";
+    }
+
+    async function refreshDuplicateCheck() {
+      if (!lockedLocation) return;
+      const merged = new Map();
+      findNearbyComplaints().forEach(function (report) { merged.set(String(report.id), report); });
+      try {
+        const params = new URLSearchParams({ category: categorySlug(category.value), radius_m: "500" });
+        if (lockedLocation.point) { params.set("latitude", lockedLocation.point.lat); params.set("longitude", lockedLocation.point.lng); }
+        if (areaMetadata.spoken_area || lockedLocation.address) params.set("spoken_area", areaMetadata.spoken_area || lockedLocation.address);
+        const response = await fetch(API_BASE_URL + "/api/reports/nearby?" + params.toString());
+        if (response.ok) {
+          const backendReports = await response.json();
+          backendReports.forEach(function (item) {
+            const slugToCategory = { pothole: "Pothole / Road damage", streetlight: "Streetlight", drainage: "Blocked drainage", garbage: "Garbage accumulation", water_leakage: "Water leakage" };
+            merged.set(String(item.id), Object.assign({}, item, {
+              serverBacked: true,
+              category: slugToCategory[item.category] || item.category,
+              location: { address: item.location_text, latitude: item.latitude, longitude: item.longitude, spoken_area: item.spoken_area }
+            }));
+          });
+        }
+      } catch (error) { /* Keep localStorage duplicate results when the backend is offline. */ }
+      nearbyComplaints = Array.from(merged.values());
+      showNearbyComplaints(nearbyComplaints);
+      return nearbyComplaints;
     }
 
     function showNearbyComplaints(reports) {
@@ -325,7 +568,8 @@
         return;
       }
       const title = document.createElement("strong");
-      title.textContent = "This issue may already have been reported at this location.";
+      const areaLabel = areaMetadata.spoken_area || (lockedLocation && lockedLocation.address) || "this area";
+      title.textContent = reports.length + " existing reports already filed in " + areaLabel + " for " + (category.options[category.selectedIndex] && category.options[category.selectedIndex].text || "this category") + " — Upvote to boost priority or file as a new spot.";
       duplicateWarning.appendChild(title);
       reports.forEach(function (report) {
         const item = document.createElement("article");
@@ -383,17 +627,64 @@
       duplicateWarning.hidden = false;
     }
 
+    function offerVoiceDuplicate(onContinue) {
+      const reports = lockedLocation ? (nearbyComplaints.length ? nearbyComplaints : findNearbyComplaints()) : [];
+      if (!reports.length || !Recognition || duplicateVoiceOffered) { onContinue(); return; }
+      duplicateVoiceOffered = true;
+      const commuterCount = reports.reduce(function (total, report) { return total + 1 + Math.max(0, Number(report.upvotes) || 0); }, 0);
+      const prompt = commuterCount + " commuters already reported this issue nearby. Say Upvote to boost priority, or New to file separately.";
+      setSpeechStatus(prompt, "success");
+      speak(prompt, function () {
+        const choice = new Recognition(); choice.lang = language.code; choice.continuous = false; choice.interimResults = false;
+        let choiceHandled = false;
+        voiceConfirmStatus.hidden = false; voiceConfirmStatus.textContent = "Listening for 'Upvote' or 'New'…";
+        choice.onresult = async function (event) {
+          choiceHandled = true;
+          const command = event.results[0][0].transcript.toLowerCase();
+          if (/\bupvote\b/.test(command)) {
+          const target = reports[0];
+            let result = /^RPT-/i.test(String(target.id)) ? null : (window.OoruVoiceReports && window.OoruVoiceReports.upvoteReport(target.id));
+            if (!result || !result.ok) {
+              try {
+                const response = await fetch(API_BASE_URL + "/api/reports/" + encodeURIComponent(target.id) + "/upvote", { method: "POST" });
+                if (!response.ok) throw new Error("upvote unavailable");
+                const data = await response.json(); target.upvotes = data.upvotes;
+                result = { ok: true, upvotes: data.upvotes };
+              } catch (error) { speak(result && result.message || "Could not add your support.", onContinue); return; }
+            }
+            if (window.OoruVoiceReports && typeof window.OoruVoiceReports.saveReport === "function") window.OoruVoiceReports.saveReport(target);
+            speak("Thanks. Your upvote was added. This report now has " + result.upvotes + " commuter supports.", onContinue);
+          } else if (/\bnew\b/.test(command)) speak("Okay. You can file this as a separate report.", onContinue);
+          else { speak("I did not hear Upvote or New. Continuing with your report.", onContinue); }
+        };
+        choice.onerror = function () { voiceConfirmStatus.textContent = "Continuing with your report."; onContinue(); };
+        choice.onend = function () { if (!choiceHandled && voiceConfirmStatus.textContent.indexOf("Listening") === 0) { voiceConfirmStatus.textContent = "No choice heard; continuing with your report."; onContinue(); } };
+        try { choice.start(); } catch (error) { voiceConfirmStatus.textContent = "Continuing with your report."; onContinue(); }
+      });
+    }
+
     function confirmLocation(point, source) {
-      lockedLocation = { point: { lat: point.lat, lng: point.lng }, address: address.value.trim() };
+      const hasPoint = point && Number.isFinite(point.lat) && Number.isFinite(point.lng);
+      if (source === "gps" || source === "manual") areaMetadata.location_source = source === "gps" ? "Device GPS" : "Manual Location";
+      lockedLocation = {
+        point: hasPoint ? { lat: point.lat, lng: point.lng } : null,
+        address: areaMetadata.spoken_area || address.value.trim(),
+        spoken_area: areaMetadata.spoken_area || null, ward_or_zone: areaMetadata.ward_or_zone || null,
+        city: areaMetadata.city || null, location_source: areaMetadata.location_source || source,
+        municipal_portal_name: areaMetadata.municipal_portal_name || null,
+        municipal_portal_url: areaMetadata.municipal_portal_url || null
+      };
+      renderAreaLock();
       updateMapLock(true);
       locationActiveBadge.hidden = false;
       locationError.hidden = true;
       showLocationMessage(source === "gps"
         ? "Location active. Existing reports for this category were checked."
         : "Manual location confirmed. Existing reports for this category were checked.", "success");
-      showNearbyComplaints(findNearbyComplaints());
+      refreshDuplicateCheck();
       updatePrerequisites();
       updateSubmitVisibility();
+      if (parsedVoiceResult) finishVoiceReview(parsedVoiceResult);
     }
 
     function updateMapLock(locked) {
@@ -539,12 +830,24 @@
         timestamp: createdAt,
         description: reportText.value.trim(),
         category: category.value,
+        spoken_area: lockedLocation.spoken_area || null,
+        ward_or_zone: lockedLocation.ward_or_zone || null,
+        city: lockedLocation.city || null,
+        location_source: lockedLocation.location_source || null,
+        municipal_portal_name: lockedLocation.municipal_portal_name || null,
+        municipal_portal_url: lockedLocation.municipal_portal_url || null,
         language: language.label,
         languageCode: language.code,
         location: {
           address: lockedLocation.address,
-          latitude: lockedLocation.point.lat,
-          longitude: lockedLocation.point.lng
+          latitude: lockedLocation.point ? lockedLocation.point.lat : null,
+          longitude: lockedLocation.point ? lockedLocation.point.lng : null,
+          spoken_area: lockedLocation.spoken_area || null,
+          ward_or_zone: lockedLocation.ward_or_zone || null,
+          city: lockedLocation.city || null,
+          location_source: lockedLocation.location_source || null,
+          municipal_portal_name: lockedLocation.municipal_portal_name || null,
+          municipal_portal_url: lockedLocation.municipal_portal_url || null
         },
         photoEvidence: photoEvidence ? {
           filename: photoEvidence.filename,
@@ -567,8 +870,6 @@
         statusHistory: [{ timestamp: createdAt, status: "Saved locally in OoruVoice" }],
         sampleData: false
       };
-
-      if (latestClassification) complaint.aiClassification = latestClassification;
 
       try {
         const savedReports = window.OoruVoiceReports ? window.OoruVoiceReports.getStoredReports() : [];
@@ -609,25 +910,43 @@
         address_text: location.address || "",
         latitude: location.latitude,
         longitude: location.longitude,
+        spoken_area: report.spoken_area || location.spoken_area || "",
+        ward_or_zone: report.ward_or_zone || location.ward_or_zone || "",
+        city: report.city || location.city || "",
+        location_source: report.location_source || location.location_source || "",
+        municipal_portal_name: report.municipal_portal_name || location.municipal_portal_name || "",
+        municipal_portal_url: report.municipal_portal_url || location.municipal_portal_url || "",
         ooruvoice_id: report.id
       };
       return postToGovernmentBackend("/api/reports/gov-autofill", payload);
     }
 
-    async function postToGovernmentBackend(path, payload) {
+    async function syncReportToBackend(report) {
+      const categorySlugs = { "Pothole / Road damage": "pothole", "Garbage accumulation": "garbage", "Water leakage": "water_leakage", "Streetlight": "streetlight", "Blocked drainage": "drainage", "Other": "other" };
+      const location = report.location || {};
+      try {
+        const saved = await postToGovernmentBackend("/api/reports", {
+          language: report.languageCode || "en-IN", description: report.description, category: categorySlugs[report.category] || "other",
+          location_text: location.address || "Spoken area", spoken_area: report.spoken_area || location.spoken_area || null,
+          ward_or_zone: report.ward_or_zone || location.ward_or_zone || null, city: report.city || location.city || null,
+          location_source: report.location_source || location.location_source || null,
+          municipal_portal_name: report.municipal_portal_name || location.municipal_portal_name || null,
+          municipal_portal_url: report.municipal_portal_url || location.municipal_portal_url || null,
+          latitude: location.latitude, longitude: location.longitude, location_confirmed: true
+        }, 8000);
+        report.backend_report_id = saved.id;
+        saveReportUpdate(report, "SYNCED", "Saved to OoruVoice backend with area metadata");
+      } catch (error) {
+        // localStorage remains the durable offline copy if the API is unreachable.
+      }
+    }
+
+    async function postToGovernmentBackend(path, payload, timeoutMs) {
       const endpoint = (typeof API_BASE_URL === "string" ? API_BASE_URL : "http://127.0.0.1:8000") + path;
       const controller = typeof AbortController === "function" ? new AbortController() : null;
-      const timeoutId = controller ? window.setTimeout(function () { controller.abort(); }, 90000) : null;
+      const timeoutId = controller ? window.setTimeout(function () { controller.abort(); }, timeoutMs || 90000) : null;
 
       try {
-        if (window.OoruVoiceApi && window.OoruVoiceApi.request) {
-          return await window.OoruVoiceApi.request(path, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "Accept": "application/json" },
-            body: JSON.stringify(payload || {}),
-            signal: controller ? controller.signal : undefined
-          });
-        }
         const response = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json", "Accept": "application/json" },
@@ -660,6 +979,9 @@
         "Email: " + (reporter.email || "Not provided"),
         "Issue Category: " + (report.category || "Not provided"),
         "Locked GPS Coordinates: " + coordinateText,
+        "Area / Neighborhood: " + (report.spoken_area || location.spoken_area || location.address || "Not provided"),
+        "Ward / Zone: " + (report.ward_or_zone || location.ward_or_zone || "Not provided"),
+        "Municipal Portal: " + (report.municipal_portal_name || location.municipal_portal_name || "City portal lookup pending"),
         "Landmark: " + (location.address || "Not provided"),
         "Language: " + (report.language || "Not provided"),
         "Description: " + (cleanedDescription || "Not provided")
@@ -676,14 +998,15 @@
       const filingLabel = document.getElementById("portal-filing-label");
       const steps = Array.from(document.querySelectorAll("[data-relay-step]"));
       const approvalStates = ["permission", "confirming", "verification", "manual"];
+      const reportLocation = report.location || {};
 
       summary.value = buildOfficialGrievanceSummary(report);
-      portalLink.href = window.OoruVoice && window.OoruVoice.officialPortalUrl
-        ? window.OoruVoice.officialPortalUrl
-        : "https://erp.chennaicorporation.gov.in/pgr/";
-      filingLabel.textContent = "Official portal filing status";
-      permissionCard.hidden = !approvalStates.includes(state);
-      offlineActions.hidden = !["failed", "cancelled", "submitted", "manual"].includes(state);
+      portalLink.href = report.municipal_portal_url || reportLocation.municipal_portal_url
+        || (window.OoruVoice && window.OoruVoice.officialPortalUrl)
+        || "https://erp.chennaicorporation.gov.in/pgr/";
+      filingLabel.textContent = state === "matched" ? "Matched official municipal portal" : "Official portal filing status";
+      permissionCard.hidden = state === "matched" || !approvalStates.includes(state);
+      offlineActions.hidden = !["failed", "cancelled", "submitted", "manual", "matched"].includes(state);
       approvePortalButton.hidden = !approvalStates.includes(state);
       cancelPortalButton.hidden = state !== "permission";
       approvePortalButton.disabled = state === "confirming";
@@ -711,9 +1034,11 @@
             : "Portal details are ready for your review";
         } else if (key === "result") {
           stepClass = state === "submitted" ? "is-complete" : (resultActive ? "is-current" : "is-pending");
-          stepState = state === "submitted" ? "Submitted" : (state === "cancelled" ? "Cancelled" : "Your choice");
+          stepState = state === "submitted" ? "Submitted" : (state === "matched" ? "Portal matched" : (state === "cancelled" ? "Cancelled" : "Your choice"));
           if (state === "submitted") {
             stepText = "Submitted to Official Government Portal (Reference: " + (report.gov_reference_id || "not returned") + ")";
+          } else if (state === "matched") {
+            stepText = "Matched to " + (report.municipal_portal_name || "the city portal") + "; review and continue there";
           } else if (state === "permission") {
             stepText = "Waiting for your explicit permission to submit";
           } else if (state === "confirming") {
@@ -743,6 +1068,12 @@
         confirmationStatus.textContent = "Opening official portal";
         liveStatus.textContent = "Opening official government portal and auto-filling your details...";
         permissionStatus.textContent = "";
+      } else if (state === "matched") {
+        title.textContent = "Official portal matched";
+        intro.textContent = "Your report is saved in OoruVoice and matched to the correct city portal. Review the area details before continuing.";
+        confirmationStatus.textContent = "Matched: " + (report.municipal_portal_name || "municipal portal");
+        liveStatus.textContent = message || "Open the official portal to continue. OoruVoice has not submitted this complaint.";
+        permissionStatus.textContent = "Your report remains saved here. The linked government portal is ready for you to review.";
       } else if (state === "permission") {
         title.textContent = "Report saved - permission needed";
         intro.textContent = "Review the auto-filled information below. The portal will receive the complaint only after you approve.";
@@ -879,6 +1210,8 @@
     });
 
     updatePrerequisites();
+    const savedLanguage = window.OoruVoice && window.OoruVoice.getSelectedLanguage ? window.OoruVoice.getSelectedLanguage() : null;
+    selectLanguage(LANGUAGES.find(function (item) { return savedLanguage && item.code === savedLanguage.code; }) || LANGUAGES[0]);
     startButton.addEventListener("click", function () { startListening(false); });
     stopButton.addEventListener("click", function () {
       if (!recognition || !isListening) return;
@@ -892,19 +1225,44 @@
     });
     reportText.addEventListener("input", function () {
       manuallyEdited = true;
-      scheduleClassification(reportText.value);
       updateSubmitVisibility();
     });
     category.addEventListener("change", function () {
+      duplicateVoiceOffered = false;
       duplicateWarning.hidden = true;
       updatePrerequisites();
       updateSubmitVisibility();
-      if (lockedLocation) showNearbyComplaints(findNearbyComplaints());
+      if (lockedLocation) refreshDuplicateCheck();
     });
     address.addEventListener("input", function () {
       locationError.hidden = true;
-      if (lockedLocation) lockedLocation.address = address.value.trim();
+      if (lockedLocation) {
+        lockedLocation.address = address.value.trim();
+        if (areaMetadata.location_source === "Spoken Area Lock") {
+          areaMetadata.spoken_area = address.value.trim() || null;
+          lockedLocation.spoken_area = areaMetadata.spoken_area;
+          lockedLocation.location_source = "Manual Location";
+          areaMetadata.location_source = "Manual Location";
+          renderAreaLock(); refreshDuplicateCheck();
+        }
+      }
       updateSubmitVisibility();
+    });
+
+    if (editAreaButton) editAreaButton.addEventListener("click", function () {
+      if (lockedLocation) {
+        lockedLocation = null;
+        selectedPoint = null;
+        if (marker && map) { map.removeLayer(marker); marker = null; }
+        areaMetadata = { spoken_area: null, ward_or_zone: null, city: null, location_source: "Manual Location", municipal_portal_name: null, municipal_portal_url: null };
+        areaMetadata.location_source = "Manual Location";
+        renderAreaLock();
+        updateMapLock(false);
+        locationActiveBadge.hidden = true;
+      }
+      address.focus();
+      address.select();
+      showLocationMessage("Edit the area, then confirm it on the map or use GPS.", "info");
     });
 
     useLocationButton.addEventListener("click", function () {
@@ -916,6 +1274,9 @@
       showLocationMessage("Requesting your location. Your browser may ask you to allow access.", "info");
       navigator.geolocation.getCurrentPosition(function (position) {
         const point = { lat: position.coords.latitude, lng: position.coords.longitude };
+        deviceGPSPoint = point;
+        areaMetadata = { spoken_area: null, ward_or_zone: null, city: null, location_source: "Device GPS", municipal_portal_name: null, municipal_portal_url: null };
+        renderAreaLock();
         if (map) map.setView(point, 17);
         placePin(point);
         confirmLocation(point, "gps");
@@ -989,7 +1350,7 @@
         return;
       }
       submitButton.disabled = true;
-      let report = saveComplaint();
+      const report = saveComplaint();
       if (!report) {
         submitError.textContent = "This browser could not save the report. Please try again.";
         submitError.hidden = false;
@@ -997,27 +1358,7 @@
         return;
       }
 
-      try {
-        const localReportId = report.id;
-        const backendReport = await window.OoruVoiceReports.createBackendReport(Object.assign({}, report, {
-          location_confirmed: Boolean(lockedLocation)
-        }));
-        report = Object.assign(report, backendReport, {
-          location: {
-            address: lockedLocation.address,
-            latitude: lockedLocation.point.lat,
-            longitude: lockedLocation.point.lng
-          },
-          timestamp: report.timestamp,
-          reporter: report.reporter,
-          photoEvidence: report.photoEvidence,
-          aiClassification: report.aiClassification,
-          sampleData: false
-        });
-        window.OoruVoiceReports.replaceReportId(localReportId, report);
-      } catch (error) {
-        // The local copy remains the fallback when report creation is unavailable.
-      }
+      speak("Your OoruVoice report ID is " + report.id + ". Your report has been saved.");
 
       activePortalReport = report;
       portalPermissionState = "preparing";
@@ -1028,6 +1369,8 @@
       confirmation.hidden = false;
       renderPortalRelayProgress(report, "preparing");
       confirmation.scrollIntoView({ behavior: "smooth", block: "start" });
+
+      await syncReportToBackend(report);
 
       let result;
       try {
@@ -1045,6 +1388,16 @@
       }
 
       const resultStatus = String(result && result.status || "").toUpperCase();
+      if (resultStatus === "PORTAL_MATCHED") {
+        report.municipal_portal_name = result.municipal_portal_name || report.municipal_portal_name;
+        report.municipal_portal_url = result.municipal_portal_url || report.municipal_portal_url;
+        report.status = "Matched to official municipal portal";
+        report.officialPortalMessage = result.message || "Review and continue on the official city portal.";
+        saveReportUpdate(report, "PORTAL_MATCHED", report.status);
+        portalPermissionState = "matched";
+        renderPortalRelayProgress(report, "matched", report.officialPortalMessage);
+        return;
+      }
       if (resultStatus === "AWAITING_USER_PERMISSION") {
         report.gov_portal_session_id = result.session_id || "";
         report.gov_portal_prepared_at = result.prepared_at || new Date().toISOString();
