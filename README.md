@@ -2,6 +2,17 @@
 
 OoruVoice is a multilingual civic issue reporting platform for Chennai (Tamil, English, Hindi). The backend uses FastAPI and PostgreSQL. AI classification and transcription return suggestions that people must review; related reports remain pending explicit human review.
 
+## Run the complete app with Docker Compose
+
+Docker Compose starts PostgreSQL, the FastAPI backend, and the static OoruVoice frontend. A local `.env` file and optional AI keys are not required:
+
+```sh
+docker compose up --build
+```
+
+Open `http://localhost:5500` for the app. The backend is available at `http://localhost:8000`. PostgreSQL initializes from `database/schema.sql`; the repository currently has no `database/seed.sql`.
+To customize the Compose defaults, copy `.env.example` to `.env`. OpenAI, Groq, and Gemini keys are optional; server transcription responds with a clear key-not-set message when no provider key is configured, while classification keeps its local fallback.
+
 ## Backend setup
 
 ```sh

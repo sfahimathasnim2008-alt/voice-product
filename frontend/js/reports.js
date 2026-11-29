@@ -298,6 +298,7 @@
 
     function confirmPin(point) {
       confirmedCoordinates = { lat: point.lat, lng: point.lng };
+      if (map) map.setView([point.lat, point.lng], 16, { animate: true });
       coordinatesText.textContent = formatCoordinates(confirmedCoordinates);
       coordinatesRow.hidden = false;
       locationMessage.textContent = "Pin placed. Drag it to adjust, and add an address or landmark below.";
@@ -342,17 +343,32 @@
         return;
       }
 
-      map = window.L.map("report-map", { scrollWheelZoom: false }).setView(CHENNAI_START, 12);
-      window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-      }).addTo(map);
+      map = window.L.map("report-map", { scrollWheelZoom: false }).setView(CHENNAI_START, 16);
+      if (window.OoruVoiceMaps) {
+        window.OoruVoiceMaps.addBaseLayers(map);
+      } else {
+        const streetLayer = window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        });
+        const imageryLayer = window.L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+          maxZoom: 19,
+          attribution: 'Imagery &copy; <a href="https://www.esri.com/">Esri</a> and its contributors'
+        });
+        const labelsLayer = window.L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {
+          maxZoom: 19,
+          attribution: 'Labels &copy; <a href="https://www.esri.com/">Esri</a>'
+        });
+        streetLayer.addTo(map);
+        const satelliteLayer = window.L.layerGroup([imageryLayer, labelsLayer]);
+        window.L.control.layers({ Street: streetLayer, Satellite: satelliteLayer }).addTo(map);
+      }
       map.on("click", function (event) {
         addOrMoveMarker(event.latlng);
       });
 
       if (draft && draft.location && Number.isFinite(draft.location.lat) && Number.isFinite(draft.location.lng)) {
-        map.setView([draft.location.lat, draft.location.lng], 15);
+        map.setView([draft.location.lat, draft.location.lng], 16);
         addOrMoveMarker(draft.location);
       }
     }
@@ -438,6 +454,23 @@
     description.addEventListener("input", saveCurrentDraft);
     category.addEventListener("change", saveCurrentDraft);
     address.addEventListener("input", saveCurrentDraft);
+    address.addEventListener("change", async function () {
+      const query = address.value.trim();
+      if (!query || !map) return;
+      try {
+        const response = await fetch(API_BASE_URL + "/api/ai/resolve-area", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ spoken_area: query })
+        });
+        if (!response.ok) return;
+        const resolved = await response.json();
+        const lat = resolved.resolved_lat == null ? NaN : Number(resolved.resolved_lat);
+        const lng = resolved.resolved_lng == null ? NaN : Number(resolved.resolved_lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+        map.setView([lat, lng], 16, { animate: true });
+        addOrMoveMarker({ lat: lat, lng: lng });
+      } catch (error) { /* Keep manual pin placement available when geocoding is offline. */ }
+    });
 
     form.addEventListener("submit", function (event) {
       event.preventDefault();
@@ -521,46 +554,57 @@
       container.appendChild(row);
     }
 
+    const trackingVoiceCopy = {
+      "en-IN": { listening: "Listening for your report ID…", noSupport: "Voice recognition is unavailable. Enter the report ID above or use the command bar.", retry: "I couldn't hear that command. Please check microphone access and try again.", notFound: "No matching report found. Please say its Report ID again.", resolved: "Your report is resolved. No further action is needed.", open: "Your report is awaiting review or municipal action." },
+      "ta-IN": { listening: "புகார் எண்ணைக் கேட்கிறது…", noSupport: "குரல் அறிதல் இல்லை. மேலே புகார் எண்ணை உள்ளிடலாம்.", retry: "கட்டளை கேட்கவில்லை. மைக்ரோஃபோனைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.", notFound: "புகார் கிடைக்கவில்லை. அதன் புகார் எண்ணை மீண்டும் சொல்லுங்கள்.", resolved: "உங்கள் புகார் தீர்க்கப்பட்டது. இனி நடவடிக்கை தேவையில்லை.", open: "உங்கள் புகார் ஆய்வு அல்லது நகராட்சி நடவடிக்கைக்காக காத்திருக்கிறது." },
+      "hi-IN": { listening: "रिपोर्ट ID सुन रहा है…", noSupport: "आवाज़ पहचान उपलब्ध नहीं है। ऊपर रिपोर्ट ID दर्ज करें।", retry: "आदेश सुनाई नहीं दिया। माइक्रोफ़ोन जाँचकर फिर कोशिश करें।", notFound: "रिपोर्ट नहीं मिली। उसकी रिपोर्ट ID फिर से बोलें।", resolved: "आपकी रिपोर्ट हल हो गई है। आगे कार्रवाई की ज़रूरत नहीं है।", open: "आपकी रिपोर्ट समीक्षा या नगरपालिका कार्रवाई की प्रतीक्षा में है।" },
+      "kn-IN": { listening: "ವರದಿ ಐಡಿ ಕೇಳುತ್ತಿದೆ…", noSupport: "ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆ ಲಭ್ಯವಿಲ್ಲ. ಮೇಲಿನ ವರದಿ ಐಡಿ ನಮೂದಿಸಿ.", retry: "ಆದೇಶ ಕೇಳಿಸಲಿಲ್ಲ. ಮೈಕ್ರೊಫೋನ್ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", notFound: "ವರದಿ ಸಿಗಲಿಲ್ಲ. ಅದರ ಐಡಿಯನ್ನು ಮತ್ತೆ ಹೇಳಿ.", resolved: "ನಿಮ್ಮ ವರದಿ ಪರಿಹರಿಸಲಾಗಿದೆ. ಮುಂದಿನ ಕ್ರಮ ಅಗತ್ಯವಿಲ್ಲ.", open: "ನಿಮ್ಮ ವರದಿ ಪರಿಶೀಲನೆ ಅಥವಾ ನಗರಸಭೆಯ ಕ್ರಮಕ್ಕಾಗಿ ಕಾಯುತ್ತಿದೆ." },
+      "te-IN": { listening: "నివేదిక ఐడీ వింటోంది…", noSupport: "వాయిస్ గుర్తింపు లేదు. పై నివేదిక ఐడీని నమోదు చేయండి.", retry: "ఆదేశం వినిపించలేదు. మైక్రోఫోన్ చూసి మళ్లీ ప్రయత్నించండి.", notFound: "నివేదిక దొరకలేదు. దాని ఐడీ మళ్లీ చెప్పండి.", resolved: "మీ నివేదిక పరిష్కరించబడింది. తదుపరి చర్య అవసరం లేదు.", open: "మీ నివేదిక సమీక్ష లేదా మున్సిపల్ చర్య కోసం వేచి ఉంది." },
+      "ml-IN": { listening: "റിപ്പോർട്ട് ഐഡി കേൾക്കുന്നു…", noSupport: "ശബ്ദ തിരിച്ചറിയൽ ലഭ്യമല്ല. മുകളിൽ റിപ്പോർട്ട് ഐഡി നൽകുക.", retry: "കമാൻഡ് കേട്ടില്ല. മൈക്രോഫോൺ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.", notFound: "റിപ്പോർട്ട് കണ്ടെത്തിയില്ല. അതിന്റെ ഐഡി വീണ്ടും പറയൂ.", resolved: "നിങ്ങളുടെ റിപ്പോർട്ട് പരിഹരിച്ചു. ഇനി നടപടി ആവശ്യമില്ല.", open: "നിങ്ങളുടെ റിപ്പോർട്ട് പരിശോധനയ്ക്കായി കാത്തിരിക്കുന്നു." }
+    };
+    function trackingLocale() { return window.OoruVoiceVoice ? window.OoruVoiceVoice.getLanguage().code : "en-IN"; }
+    function trackingText(key) { return (trackingVoiceCopy[trackingLocale()] || trackingVoiceCopy["en-IN"])[key]; }
+    function trackingButtonLabel() {
+      return { "en-IN": "🎙 Listen to Updates / Ask Status", "ta-IN": "🎙 புதுப்பிப்புகளைக் கேளுங்கள் / நிலை கேளுங்கள்", "hi-IN": "🎙 अपडेट सुनें / स्थिति पूछें", "kn-IN": "🎙 ನವೀಕರಣ ಕೇಳಿ / ಸ್ಥಿತಿ ಕೇಳಿ", "te-IN": "🎙 అప్‌డేట్ వినండి / స్థితి అడగండి", "ml-IN": "🎙 അപ്‌ഡേറ്റുകൾ കേൾക്കുക / നില ചോദിക്കുക" }[trackingLocale()];
+    }
+    function speakStatus(text) { if (window.OoruVoiceVoice) window.OoruVoiceVoice.speak(text); }
+    function handleTrackingVoiceCommand(command) {
+      const reports = window.OoruVoiceReports.getAllReports();
+      const spokenId = command.match(/(?:RPT|OV)[- ]?[A-Z0-9-]+/i);
+      const currentUser = window.OoruVoice && window.OoruVoice.getUser ? window.OoruVoice.getUser() : null;
+      let report = spokenId ? reports.find(function (item) { return item.id.toLowerCase() === spokenId[0].replace(/ /g, "-").toLowerCase(); }) : null;
+      if (!report) {
+        const owned = reports.filter(function (item) { return !item.sampleData && item.reporter && currentUser && item.reporter.id === currentUser.accountId; });
+        const candidates = owned.length ? owned : reports.filter(function (item) { return !item.sampleData; });
+        report = candidates.slice().sort(function (a, b) { return new Date(b.timestamp) - new Date(a.timestamp); })[0];
+      }
+      if (!report) { message.hidden = false; message.textContent = trackingText("notFound"); speakStatus(trackingText("notFound")); return; }
+      reportIdInput.value = report.id;
+      trackingForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      const resolved = /resolved|closed/i.test(report.status || "");
+      const prefix = { "en-IN": "Your report ", "ta-IN": "உங்கள் புகார் ", "hi-IN": "आपकी रिपोर्ट ", "kn-IN": "ನಿಮ್ಮ ವರದಿ ", "te-IN": "మీ నివేదిక ", "ml-IN": "നിങ്ങളുടെ റിപ്പോർട്ട് " }[trackingLocale()];
+      speakStatus(prefix + report.id + ". " + trackingText(resolved ? "resolved" : "open"));
+    }
+    window.addEventListener("ooruvoice:tracking-command", function (event) {
+      handleTrackingVoiceCommand(String(event.detail && event.detail.command || ""));
+    });
     const voiceStatusButton = document.getElementById("tracking-voice-status");
     if (voiceStatusButton) voiceStatusButton.addEventListener("click", function () {
+      voiceStatusButton.textContent = trackingButtonLabel();
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) { message.hidden = false; message.textContent = "Voice recognition is unavailable. Enter the report ID above."; return; }
+      if (!SR) { message.hidden = false; message.textContent = trackingText("noSupport"); speakStatus(trackingText("noSupport")); return; }
       const recognition = new SR();
-      const userLanguage = window.OoruVoice && window.OoruVoice.getSelectedLanguage ? window.OoruVoice.getSelectedLanguage() : null;
-      recognition.lang = userLanguage && userLanguage.code || "en-IN"; recognition.interimResults = false;
-      voiceStatusButton.textContent = "Listening for your report ID…";
+      recognition.lang = trackingLocale(); recognition.continuous = false; recognition.interimResults = true;
+      voiceStatusButton.textContent = trackingText("listening");
       recognition.onresult = function (event) {
-        const query = event.results[0][0].transcript;
-        const reports = window.OoruVoiceReports.getAllReports();
-        const spokenId = query.match(/(?:RPT|OV)[- ]?[A-Z0-9-]+/i);
-        if (/read neighborhood alerts|neighborhood alerts/i.test(query)) {
-          const active = reports.filter(function (item) { return !/resolved|closed/i.test(item.status || ""); }).sort(function (a, b) {
-            const rank = function (item) { return window.OoruVoiceReports.getReportSeverity(item) === "High" ? 2 : 1; };
-            return rank(b) - rank(a) || (Number(b.upvotes) || 0) - (Number(a.upvotes) || 0);
-          }).slice(0, 3);
-          const briefing = active.length ? "Top neighborhood alerts. " + active.map(function (item, index) { return (index + 1) + ". " + window.OoruVoiceReports.getReportSeverity(item) + " priority " + item.category + " near " + ((item.location && item.location.address) || "an unlisted location") + "."; }).join(" ") : "There are no active neighborhood alerts right now.";
-          speakStatus(briefing); return;
-        }
-        const currentUser = window.OoruVoice && window.OoruVoice.getUser ? window.OoruVoice.getUser() : null;
-        let report = spokenId ? reports.find(function (item) { return item.id.toLowerCase() === spokenId[0].replace(/ /g, "-").toLowerCase(); }) : null;
-        if (!report) {
-          const owned = reports.filter(function (item) { return !item.sampleData && item.reporter && currentUser && item.reporter.id === currentUser.accountId; });
-          const recent = owned.length ? owned : reports.filter(function (item) { return !item.sampleData; });
-          report = recent.slice().sort(function (a,b) { return new Date(b.timestamp)-new Date(a.timestamp); })[0];
-        }
-        if (!report) { message.hidden = false; message.textContent = "No matching report found. Please say its Report ID again."; return; }
-        reportIdInput.value = report.id; trackingForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-        const resolved = /resolved|closed/i.test(report.status || "");
-        speakStatus("Report " + report.id + " is " + report.status + ". " + (resolved ? "No further action is needed." : "It is awaiting review or municipal action."));
+        const result = event.results[event.results.length - 1];
+        if (result.isFinal && window.OoruVoiceVoice) window.OoruVoiceVoice.handleCommand(String(result[0].transcript || ""));
       };
-      recognition.onend = function () { voiceStatusButton.textContent = "🎙 Listen to Updates / Ask Status"; };
-      recognition.onerror = recognition.onend; recognition.start();
+      recognition.onend = function () { voiceStatusButton.textContent = trackingButtonLabel(); };
+      recognition.onerror = function () { voiceStatusButton.textContent = trackingButtonLabel(); speakStatus(trackingText("retry")); };
+      try { recognition.start(); } catch (error) { voiceStatusButton.textContent = trackingButtonLabel(); speakStatus(trackingText("retry")); }
     });
-
-    function speakStatus(text) {
-      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-      window.speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(text); utterance.lang = "en-IN"; window.speechSynthesis.speak(utterance);
-    }
+    if (voiceStatusButton) voiceStatusButton.textContent = trackingButtonLabel();
 
     trackingForm.addEventListener("submit", function (event) {
       event.preventDefault();

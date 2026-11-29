@@ -14,6 +14,14 @@
     { code: "mr-IN", label: "मराठी" },
     { code: "bn-IN", label: "বাংলা" }
   ];
+  const VOICE_COPY = {
+    "en-IN": { listening: "Listening…", starting: "Starting microphone…", caught: "I didn't catch that clearly—please repeat the street name and issue.", followIssue: "What problem are you seeing?", followArea: "Which street or landmark is this issue near?", noVoice: "Voice input is unavailable. You can enter the missing detail manually.", needLocation: "I have the issue details, but need your location before submitting.", confirm: "Say Confirm to submit or Cancel to edit.", confirmed: "Confirmed. Submitting your report…", cancelled: "Cancelled. You can edit the report and use Submit Complaint.", notHeard: "I didn't hear Confirm or Cancel. You can edit and submit manually.", listenConfirm: "Listening for confirmation…", ready: "Ready to report {category}{area}. {confirm}" },
+    "ta-IN": { listening: "கேட்கிறது…", starting: "மைக்ரோஃபோன் தொடங்குகிறது…", caught: "தெளிவாகக் கேட்கவில்லை. தெருப் பெயரும் பிரச்சினையும் மீண்டும் சொல்லுங்கள்.", followIssue: "சாலையில் என்ன பிரச்சினை தெரிகிறது?", followArea: "இந்தப் பிரச்சினை எந்தத் தெரு அல்லது இடத்திற்கு அருகில் உள்ளது?", noVoice: "குரல் உள்ளீடு கிடைக்கவில்லை. விவரத்தை கைமுறையாக உள்ளிடலாம்.", needLocation: "பிரச்சினை விவரம் கிடைத்தது. சமர்ப்பிக்க உங்கள் இடம் தேவை.", confirm: "சமர்ப்பிக்க உறுதிப்படுத்தவும் அல்லது திருத்த ரத்து எனச் சொல்லவும்.", confirmed: "உறுதிப்படுத்தப்பட்டது. புகார் சமர்ப்பிக்கப்படுகிறது…", cancelled: "ரத்து செய்யப்பட்டது. புகாரைத் திருத்தலாம்.", notHeard: "உறுதிப்படுத்தல் அல்லது ரத்து தெளிவாகக் கேட்கவில்லை.", listenConfirm: "உறுதிப்படுத்தலைக் கேட்கிறது…", ready: "{area} அருகே {category} புகார் தயார். {confirm}" },
+    "hi-IN": { listening: "सुन रहा है…", starting: "माइक्रोफ़ोन शुरू हो रहा है…", caught: "स्पष्ट सुनाई नहीं दिया। सड़क का नाम और समस्या दोहराएँ।", followIssue: "सड़क पर आपको क्या समस्या दिख रही है?", followArea: "यह समस्या किस सड़क या जगह के पास है?", noVoice: "आवाज़ से जानकारी उपलब्ध नहीं है। आप विवरण लिख सकते हैं।", needLocation: "समस्या का विवरण मिल गया। जमा करने के लिए आपका स्थान चाहिए।", confirm: "जमा करने के लिए पुष्टि कहें या बदलाव के लिए रद्द कहें।", confirmed: "पुष्टि हो गई। शिकायत जमा की जा रही है…", cancelled: "रद्द किया गया। आप शिकायत बदल सकते हैं।", notHeard: "पुष्टि या रद्द सुनाई नहीं दिया। आप स्वयं जमा कर सकते हैं।", listenConfirm: "पुष्टि सुन रहा है…", ready: "{area} के पास {category} की शिकायत तैयार है। {confirm}" },
+    "kn-IN": { listening: "ಕೇಳುತ್ತಿದೆ…", starting: "ಮೈಕ್ರೊಫೋನ್ ಪ್ರಾರಂಭವಾಗುತ್ತಿದೆ…", caught: "ಸ್ಪಷ್ಟವಾಗಿ ಕೇಳಿಸಲಿಲ್ಲ. ರಸ್ತೆ ಮತ್ತು ಸಮಸ್ಯೆಯನ್ನು ಮತ್ತೊಮ್ಮೆ ಹೇಳಿ.", followIssue: "ರಸ್ತೆಯಲ್ಲಿ ಯಾವ ಸಮಸ್ಯೆ ಕಾಣುತ್ತಿದೆ?", followArea: "ಈ ಸಮಸ್ಯೆ ಯಾವ ರಸ್ತೆ ಅಥವಾ ಸ್ಥಳದ ಬಳಿ ಇದೆ?", noVoice: "ಧ್ವನಿ ಇನ್‌ಪುಟ್ ಲಭ್ಯವಿಲ್ಲ. ವಿವರವನ್ನು ಟೈಪ್ ಮಾಡಬಹುದು.", needLocation: "ಸಮಸ್ಯೆಯ ವಿವರ ಸಿಕ್ಕಿದೆ. ಸಲ್ಲಿಸಲು ನಿಮ್ಮ ಸ್ಥಳ ಬೇಕು.", confirm: "ಸಲ್ಲಿಸಲು ಖಚಿತಪಡಿಸಿ ಅಥವಾ ಬದಲಾಯಿಸಲು ರದ್ದು ಎಂದು ಹೇಳಿ.", confirmed: "ಖಚಿತವಾಗಿದೆ. ವರದಿ ಸಲ್ಲಿಸಲಾಗುತ್ತಿದೆ…", cancelled: "ರದ್ದಾಗಿದೆ. ವರದಿಯನ್ನು ಬದಲಾಯಿಸಬಹುದು.", notHeard: "ಖಚಿತಪಡಿಸಿ ಅಥವಾ ರದ್ದು ಎಂಬುದು ಕೇಳಿಸಲಿಲ್ಲ.", listenConfirm: "ಖಚಿತಪಡಿಸುವುದನ್ನು ಕೇಳುತ್ತಿದೆ…", ready: "{area} ಬಳಿ {category} ವರದಿ ಸಿದ್ಧವಾಗಿದೆ. {confirm}" },
+    "te-IN": { listening: "వింటున్నాను…", starting: "మైక్రోఫోన్ ప్రారంభమవుతోంది…", caught: "స్పష్టంగా వినిపించలేదు. వీధి పేరు, సమస్య మళ్లీ చెప్పండి.", followIssue: "రోడ్డుపై మీరు ఏ సమస్యను చూస్తున్నారు?", followArea: "ఈ సమస్య ఏ వీధి లేదా ప్రాంతం దగ్గర ఉంది?", noVoice: "వాయిస్ ఇన్‌పుట్ అందుబాటులో లేదు. వివరాన్ని టైప్ చేయవచ్చు.", needLocation: "సమస్య వివరాలు వచ్చాయి. సమర్పించడానికి మీ స్థానం అవసరం.", confirm: "సమర్పించడానికి నిర్ధారించండి లేదా మార్చడానికి రద్దు అని చెప్పండి.", confirmed: "నిర్ధారించబడింది. ఫిర్యాదు సమర్పిస్తోంది…", cancelled: "రద్దు చేయబడింది. ఫిర్యాదును మార్చవచ్చు.", notHeard: "నిర్ధారించండి లేదా రద్దు వినిపించలేదు.", listenConfirm: "నిర్ధారణ కోసం వింటోంది…", ready: "{area} దగ్గర {category} ఫిర్యాదు సిద్ధంగా ఉంది. {confirm}" },
+    "ml-IN": { listening: "കേൾക്കുന്നു…", starting: "മൈക്രോഫോൺ ആരംഭിക്കുന്നു…", caught: "വ്യക്തമായി കേട്ടില്ല. തെരുവിന്റെ പേരും പ്രശ്നവും വീണ്ടും പറയൂ.", followIssue: "റോഡിൽ എന്ത് പ്രശ്നമാണ് കാണുന്നത്?", followArea: "ഈ പ്രശ്നം ഏത് വഴിയുടെയോ സ്ഥലത്തിന്റെയോ സമീപമാണ്?", noVoice: "ശബ്ദ ഇൻപുട്ട് ലഭ്യമല്ല. വിശദാംശങ്ങൾ ടൈപ്പ് ചെയ്യാം.", needLocation: "പ്രശ്നത്തിന്റെ വിശദാംശങ്ങൾ ലഭിച്ചു. സമർപ്പിക്കാൻ നിങ്ങളുടെ സ്ഥാനം ആവശ്യമാണ്.", confirm: "സമർപ്പിക്കാൻ സ്ഥിരീകരിക്കുക അല്ലെങ്കിൽ മാറ്റാൻ റദ്ദാക്കുക എന്ന് പറയുക.", confirmed: "സ്ഥിരീകരിച്ചു. പരാതി സമർപ്പിക്കുന്നു…", cancelled: "റദ്ദാക്കി. പരാതി തിരുത്താം.", notHeard: "സ്ഥിരീകരിക്കുകയോ റദ്ദാക്കുകയോ എന്ന് കേട്ടില്ല.", listenConfirm: "സ്ഥിരീകരണം കേൾക്കുന്നു…", ready: "{area} സമീപമുള്ള {category} പരാതി തയ്യാറാണ്. {confirm}" }
+  };
 
   document.addEventListener("DOMContentLoaded", function () {
     const workspace = document.getElementById("report-workspace");
@@ -31,6 +39,9 @@
     const severityBadge = document.getElementById("severity-priority");
     const voiceConfirmStatus = document.getElementById("voice-confirmation-status");
     const reportText = document.getElementById("report-text");
+    const liveTranscript = document.getElementById("transcript-live-preview");
+    const analyzeNextButton = document.getElementById("analyze-next-step");
+    const submitStepHeading = document.getElementById("submit-step-heading");
     const areaLockCard = document.getElementById("spoken-area-lock");
     const areaLockText = document.getElementById("spoken-area-lock-text");
     const areaLockPortal = document.getElementById("spoken-area-portal");
@@ -83,44 +94,109 @@
     let duplicateVoiceOffered = false;
     let areaMetadata = { spoken_area: null, ward_or_zone: null, city: null, location_source: null, municipal_portal_name: null, municipal_portal_url: null };
     let nearbyComplaints = [];
+    let isParsingVoice = false;
+    let addressResolveVersion = 0;
+
+    function activeLocale() {
+      return language && VOICE_COPY[language.code] ? language.code : "en-IN";
+    }
+
+    function voiceCopy(key) {
+      return VOICE_COPY[activeLocale()][key] || VOICE_COPY["en-IN"][key] || "";
+    }
+
+    function formatVoiceCopy(key, values) {
+      return voiceCopy(key).replace(/\{(\w+)\}/g, function (_, name) { return values[name] || ""; });
+    }
+
+    function localizedSummary(category, landmark) {
+      const area = landmark || "";
+      const templates = {
+        "en-IN": function (name, place) { return "A " + name + " issue was reported" + (place ? " near " + place : "") + "."; },
+        "ta-IN": function (name, place) { return (place ? place + " பகுதியில் " : "") + name + " பிரச்சினை பதிவாகியுள்ளது."; },
+        "hi-IN": function (name, place) { return (place ? place + " के पास " : "") + name + " की समस्या दर्ज की गई।"; },
+        "kn-IN": function (name, place) { return (place ? place + " ಬಳಿ " : "") + name + " ಸಮಸ್ಯೆ ವರದಿಯಾಗಿದೆ."; },
+        "te-IN": function (name, place) { return (place ? place + " దగ్గర " : "") + name + " సమస్య నమోదైంది."; },
+        "ml-IN": function (name, place) { return (place ? place + " സമീപം " : "") + name + " പ്രശ്നം റിപ്പോർട്ട് ചെയ്തു."; }
+      };
+      const labels = {
+        "en-IN": { pothole: "pothole / road damage", garbage: "garbage", water_leakage: "water leakage", streetlight: "streetlight outage", drainage: "drainage", other: "civic" },
+        "ta-IN": { pothole: "சாலை பள்ளம்", garbage: "குப்பை", water_leakage: "தண்ணீர் கசிவு", streetlight: "தெருவிளக்கு", drainage: "வடிகால்", other: "பொது பிரச்சினை" },
+        "hi-IN": { pothole: "सड़क का गड्ढा", garbage: "कचरा", water_leakage: "पानी का रिसाव", streetlight: "स्ट्रीट लाइट", drainage: "जल निकासी", other: "नागरिक समस्या" },
+        "kn-IN": { pothole: "ರಸ್ತೆಯ ಗುಂಡಿ", garbage: "ಕಸ", water_leakage: "ನೀರು ಸೋರಿಕೆ", streetlight: "ಬೀದಿ ದೀಪ", drainage: "ಚರಂಡಿ", other: "ನಾಗರಿಕ ಸಮಸ್ಯೆ" },
+        "te-IN": { pothole: "రోడ్డుపై గుంత", garbage: "చెత్త", water_leakage: "నీటి లీక్", streetlight: "వీధి దీపం", drainage: "డ్రైనేజీ", other: "పౌర సమస్య" },
+        "ml-IN": { pothole: "റോഡിലെ കുഴി", garbage: "മാലിന്യം", water_leakage: "വെള്ളം ചോർച്ച", streetlight: "തെരുവ് വിളക്ക്", drainage: "ഓട", other: "പൊതു പ്രശ്നം" }
+      };
+      const selectedLabels = labels[activeLocale()] || labels["en-IN"];
+      return (templates[activeLocale()] || templates["en-IN"])(selectedLabels[category] || category, area);
+    }
 
     function localVoiceParse(transcript) {
       const text = transcript.toLowerCase();
       const rules = [
-        ["Streetlight Outage", "Streetlight", /street.?light|light.*(off|not|work|aagala)|vela aagala/],
-        ["Waterlogging / Drainage", "Blocked drainage", /waterlog|flood|drain|manhole|stagnant|overflow/],
+        ["Streetlight Outage", "Streetlight", /street.?light|light.*(off|not|work|aagala)|vela aagala|தெருவிளக்கு|விளக்கு.*எரிய|लाइट|बत्ती|ಬೀದಿ ದೀಪ|వీధి దీపం|തെരുവ് വിളക്ക്/],
+        ["Waterlogging / Drainage", "Blocked drainage", /waterlog|flood|drain|manhole|stagnant|overflow|வடிகால்|கழிவுநீர்|நाली|जलभराव|ಚರಂಡಿ|డ్రైనేజీ|ഓട/],
         ["Traffic Signal / Signage", "Other", /signal|signage|sign board/],
-        ["Garbage / Obstruction", "Garbage accumulation", /garbage|trash|waste|rubbish|debris/],
-        ["Pothole / Road Damage", "Pothole / Road damage", /pothole|road damage|road broken|kuzhi/]
+        ["Garbage / Obstruction", "Garbage accumulation", /garbage|trash|waste|rubbish|debris|kuppai|குப்பை|கழிவு|कचरा|ಕಸ|చెత్త|മാലിന്യം/],
+        ["Water Leakage", "Water leakage", /water leak|leakage|pipe burst|thanni leak|தண்ணீர் கசிவு|पानी का रिसाव|ನೀರು ಸೋರಿಕೆ|నీటి లీక్|വെള്ളം ചോർച്ച/],
+        ["Pothole / Road Damage", "Pothole / Road damage", /pothole|road damage|road broken|kuzhi|குழி|சாலை சேதம்|गड्ढा|ಸாலை ಹಾಳು|ಗುಂಡಿ|గుంత|రోడ్డు పాడై|കുഴി/]
       ];
       const match = rules.find(function (rule) { return rule[2].test(text); });
-      const placeMatch = transcript.match(/(?:near|at|in|around|on)\s+([\w .'-]+?)(?:\s+(?:has|is|there|big|with|and)\b|[,.;]|$)/i);
+      const cueByLocale = {
+        "ta-IN": /(?:near|at|in|on|around|beside|pakka|pakkathula|kitta|கிட்ட|அருகில்|பக்கத்தில்)\s+([\w\u0080-\uffff .'-]+?)(?=\s+(?:pothole|garbage|drain|light|குழி|குப்பை|வடிகால்)|[,.;]|$)/i,
+        "hi-IN": /(?:near|at|in|on|around|beside|ke paas|के पास|पास|में)\s+([\w\u0080-\uffff .'-]+?)(?=\s+(?:pothole|garbage|drain|light|गड्ढा|कचरा|नाली)|[,.;]|$)/i,
+        "kn-IN": /(?:near|at|in|on|around|beside|ಹತ್ತಿರ|ಬಳಿ)\s+([\w\u0080-\uffff .'-]+?)(?=\s+(?:pothole|garbage|drain|light|ಗುಂಡಿ|ಕಸ|ಚರಂಡಿ)|[,.;]|$)/i,
+        "te-IN": /(?:near|at|in|on|around|beside|దగ్గర|పక్కన)\s+([\w\u0080-\uffff .'-]+?)(?=\s+(?:pothole|garbage|drain|light|గుంత|చెత్త|డ్రైనేజీ)|[,.;]|$)/i,
+        "ml-IN": /(?:near|at|in|on|around|beside|അടുത്ത്|സമീപം)\s+([\w\u0080-\uffff .'-]+?)(?=\s+(?:pothole|garbage|drain|light|കുഴി|മാലിന്യം|ഓട)|[,.;]|$)/i,
+        "en-IN": /(?:near|at|in|around|on|beside|pakka|kitta)\s+([\w .'-]+?)(?:\s+(?:has|is|there|big|with|and)\b|[,.;]|$)/i
+      };
+      const placeMatch = transcript.match(cueByLocale[activeLocale()] || cueByLocale["en-IN"]);
       const suffixPlace = transcript.match(/([\w][\w .'-]{1,90}?)\s*[-–]\s*la\b/i);
-      const issuePosition = transcript.search(/\b(?:pothole|street.?light|light|drain|garbage|trash|signal|flood|waterlogging|broken)\b/i);
+      const postfixByLocale = {
+        "ta-IN": /([\w\u0080-\uffff .'-]{2,90}?)\s+(?:pakkathula|kitta|அருகில்|பக்கத்தில்|கிட்ட)(?=\s|[,.;]|$)/i,
+        "hi-IN": /([\w\u0080-\uffff .'-]{2,90}?)\s+(?:ke paas|के पास|पास)(?=\s|[,.;]|$)/i,
+        "kn-IN": /([\w\u0080-\uffff .'-]{2,90}?)\s+(?:ಹತ್ತಿರ|ಬಳಿ)(?=\s|[,.;]|$)/i,
+        "te-IN": /([\w\u0080-\uffff .'-]{2,90}?)\s+(?:దగ్గర|పక్కన)(?=\s|[,.;]|$)/i,
+        "ml-IN": /([\w\u0080-\uffff .'-]{2,90}?)\s+(?:അടുത്ത്|സമീപം)(?=\s|[,.;]|$)/i
+      };
+      const postfixPlace = postfixByLocale[activeLocale()] ? transcript.match(postfixByLocale[activeLocale()]) : null;
+      const issuePosition = transcript.search(/pothole|street.?light|light|drain|garbage|trash|signal|flood|waterlogging|குழி|சாலை|குப்பை|தண்ணீர்|விளக்கு|गड्ढा|कचरा|ನೀರು|ಕಸ|చెత్త|కుళాయి|കുഴി/i);
       const beforeIssue = issuePosition > 0 ? transcript.slice(0, issuePosition).replace(/\b(?:there is|there's|a|an|the|issue|problem|near|at|in|on)\b/gi, " ").trim() : "";
-      const landmark = placeMatch ? placeMatch[1].trim() : suffixPlace ? suffixPlace[1].replace(/\b(?:street.?light|pothole|broken|issue|problem|near|at|in|on)\b/gi, " ").trim() : beforeIssue;
-      const questions = {
-        "ta-IN": ["சாலையில் என்ன பிரச்சினை தெரிகிறது?", "இந்தப் பிரச்சினை எந்தத் தெரு அல்லது இடத்திற்கு அருகில் உள்ளது?"],
-        "kn-IN": ["ರಸ್ತೆಯಲ್ಲಿ ಯಾವ ಸಮಸ್ಯೆ ಕಾಣುತ್ತಿದೆ?", "ಈ ಸಮಸ್ಯೆ ಯಾವ ರಸ್ತೆ ಅಥವಾ ಸ್ಥಳದ ಬಳಿ ಇದೆ?"],
-        "hi-IN": ["सड़क पर आपको क्या समस्या दिख रही है?", "यह समस्या किस सड़क या जगह के पास है?"],
-        "te-IN": ["రోడ్డుపై మీరు ఏ సమస్యను చూస్తున్నారు?", "ఈ సమస్య ఏ వీధి లేదా ప్రాంతం దగ్గర ఉంది?"],
-        "ml-IN": ["റോഡിൽ എന്ത് പ്രശ്നമാണ് കാണുന്നത്?", "ഈ പ്രശ്നം ഏത് വഴിയുടെയോ സ്ഥലത്തിന്റെയോ സമീപമാണ്?"]
-      }[language && language.code] || ["What problem are you seeing on the road?", "Which street or landmark is this issue near?"];
+      let postfixLandmark = postfixPlace ? postfixPlace[1].trim() : "";
+      ["pothole", "garbage", "drain", "streetlight", "light", "குழி", "சாலை", "குப்பை", "தண்ணீர்", "விளக்கு", "गड्ढा", "कचरा", "ಗುಂಡಿ", "ಕಸ", "గుంత", "చెత్త", "കുഴി"].forEach(function (term) {
+        postfixLandmark = postfixLandmark.replace(new RegExp("^" + term + "\\s*", "i"), "");
+      });
+      const landmark = placeMatch ? placeMatch[1].trim() : suffixPlace ? suffixPlace[1].replace(/\b(?:street.?light|pothole|broken|issue|problem|near|at|in|on)\b/gi, " ").trim() : postfixLandmark || beforeIssue;
+      const categoryName = match ? match[0] : "Other Civic Issue";
+      const categoryKey = match ? (match[0] === "Pothole / Road Damage" ? "pothole" : match[0] === "Garbage / Obstruction" ? "garbage" : match[0] === "Water Leakage" ? "water_leakage" : match[0] === "Streetlight Outage" ? "streetlight" : match[0] === "Waterlogging / Drainage" ? "drainage" : "other") : "other";
+      const area = landmark ? " " + landmark : "";
+      const localizedNames = {
+        "ta-IN": { pothole: "சாலை பள்ளம்", garbage: "குப்பை", water_leakage: "தண்ணீர் கசிவு", streetlight: "தெருவிளக்கு", drainage: "வடிகால்", other: "பொது பிரச்சினை" },
+        "hi-IN": { pothole: "सड़क का गड्ढा", garbage: "कचरा", water_leakage: "पानी का रिसाव", streetlight: "स्ट्रीट लाइट", drainage: "जल निकासी", other: "नागरिक समस्या" },
+        "kn-IN": { pothole: "ರಸ್ತೆಯ ಗುಂಡಿ", garbage: "ಕಸ", water_leakage: "ನೀರು ಸೋರಿಕೆ", streetlight: "ಬೀದಿ ದೀಪ", drainage: "ಚರಂಡಿ", other: "ನಾಗರಿಕ ಸಮಸ್ಯೆ" },
+        "te-IN": { pothole: "రోడ్డుపై గుంత", garbage: "చెత్త", water_leakage: "నీటి లీక్", streetlight: "వీధి దీపం", drainage: "డ్రైనేజీ", other: "పౌర సమస్య" },
+        "ml-IN": { pothole: "റോഡിലെ കുഴി", garbage: "മാലിന്യം", water_leakage: "വെള്ളം ചോർച്ച", streetlight: "തെരുവ് വിളക്ക്", drainage: "ഓട", other: "പൊതു പ്രശ്നം" }
+      };
+      const replyCategory = (localizedNames[activeLocale()] || {})[categoryKey] || categoryName;
+      const reply = formatVoiceCopy("ready", { category: replyCategory, area: area, confirm: voiceCopy("confirm") });
       return {
-        category: match ? match[0] : "Pothole / Road Damage",
-        localCategory: match ? match[1] : "Pothole / Road damage",
+        category: categoryName,
+        localCategory: match ? match[1] : "Other",
         landmark: landmark,
-        clean_english_summary: "A " + (match ? match[0].toLowerCase() : "civic issue") + " issue has been reported" + (landmark ? " near " + landmark : "") + ".",
-        severity: /open manhole|live wire|fallen tree|major flood|broken (traffic )?signal/i.test(text) ? "High" : "Medium",
+        clean_english_summary: "A " + (match ? match[0].toLowerCase() : "civic") + " issue has been reported" + (landmark ? " near " + landmark : "") + ".",
+        localized_summary: localizedSummary(categoryKey, landmark),
+        severity: /open manhole|live wire|fallen tree|major flood|broken (traffic )?signal|ஆபத்து|வெள்ளம்|खतरा|ಬಿರುಕು|ప్రమాదం|അപകടം/i.test(text) ? "High" : "Medium",
         needs_followup: !match || !landmark && !(lockedLocation && lockedLocation.point),
-        followup_question: !match ? questions[0] : questions[1],
-        spoken_confirmation: "Say Confirm to submit or Cancel to edit."
+        followup_question: !match ? voiceCopy("followIssue") : voiceCopy("followArea"),
+        spoken_confirmation: voiceCopy("confirm"),
+        reply_text: reply,
+        language: activeLocale()
       };
     }
 
     async function parseVoiceTranscript(transcript, followupTurn) {
       if (!transcript || transcript.trim().length < 3) {
-        setSpeechStatus("I didn't catch that clearly—please repeat the street name and issue.", "error");
+        setSpeechStatus(voiceCopy("caught"), "error");
         return;
       }
       let parsed;
@@ -137,7 +213,8 @@
         try {
           const resolved = await fetch(API_BASE_URL + "/api/ai/resolve-area", {
             method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ spoken_area: parsed.landmark })
+            body: JSON.stringify({ spoken_area: parsed.landmark, transcript: transcript,
+              latitude: deviceGPSPoint && deviceGPSPoint.lat, longitude: deviceGPSPoint && deviceGPSPoint.lng })
           });
           if (resolved.ok) parsed = Object.assign({}, parsed, await resolved.json());
         } catch (error) {
@@ -145,8 +222,9 @@
           parsed.location_source = "Spoken Area Lock";
         }
       }
-      if (parsed.needs_followup && (followupTurn || 0) < 2) {
-        const question = parsed.followup_question || "Which street or landmark is this issue near?";
+      const hasLocationClue = Boolean(parsed.spoken_area || parsed.landmark || parsed.resolved_lat != null && parsed.resolved_lng != null || deviceGPSPoint || lockedLocation);
+      if (parsed.needs_followup && !hasLocationClue && (followupTurn || 0) < 1) {
+        const question = parsed.followup_question || voiceCopy("followArea");
         setSpeechStatus(question, "listening");
         speak(question, function () { listenForFollowup(transcript, followupTurn || 0); });
         return;
@@ -177,38 +255,85 @@
       category.dispatchEvent(new Event("change", { bubbles: true }));
       updateSubmitVisibility();
       if (areaMetadata.spoken_area) {
-        const lat = Number(parsed.resolved_lat), lng = Number(parsed.resolved_lng);
+        const lat = parsed.resolved_lat == null ? NaN : Number(parsed.resolved_lat);
+        const lng = parsed.resolved_lng == null ? NaN : Number(parsed.resolved_lng);
         if (Number.isFinite(lat) && Number.isFinite(lng)) {
           const point = { lat: lat, lng: lng };
-          if (map) map.setView(point, 16);
+          if (map) map.setView(point, 16, { animate: true });
           placePin(point);
           confirmLocation(point, "Spoken Area Lock");
         } else {
-          lockSpokenAreaWithoutCoordinates();
-          finishVoiceReview(parsed);
+          if (deviceGPSPoint) {
+            confirmLocation(deviceGPSPoint, "gps");
+          } else {
+            lockSpokenAreaWithoutCoordinates();
+            finishVoiceReview(parsed);
+          }
         }
         return;
       }
+      if (deviceGPSPoint && !lockedLocation) {
+        if (map) map.setView(deviceGPSPoint, 16, { animate: true });
+        placePin(deviceGPSPoint);
+        confirmLocation(deviceGPSPoint, "gps");
+        return;
+      }
       if (!lockedLocation && navigator.geolocation) {
-        setSpeechStatus("Getting your current location to attach to the report…", "listening");
+        setSpeechStatus(voiceCopy("needLocation"), "listening");
         navigator.geolocation.getCurrentPosition(function (position) {
           const point = { lat: position.coords.latitude, lng: position.coords.longitude };
           deviceGPSPoint = point;
-          if (map) map.setView(point, 17);
+          if (map) map.setView(point, 16, { animate: true });
           placePin(point); confirmLocation(point, "gps");
         }, function () {
+          useCityDefaultLocation(parsed);
           finishVoiceReview(parsed);
         }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+        return;
+      }
+      if (!lockedLocation) {
+        useCityDefaultLocation(parsed);
+        finishVoiceReview(parsed);
         return;
       }
       finishVoiceReview(parsed);
     }
 
+    function useCityDefaultLocation(parsed) {
+      if (lockedLocation) return;
+      const cityKey = String(parsed.city || "").toLowerCase();
+      const defaultCity = cityKey.indexOf("beng") >= 0 || cityKey.indexOf("bang") >= 0 || language && ["kn-IN", "te-IN"].includes(language.code)
+        ? { name: parsed.city || "Bengaluru", point: { lat: 12.9716, lng: 77.5946 } }
+        : { name: parsed.city || "Chennai", point: { lat: CHENNAI_START[0], lng: CHENNAI_START[1] } };
+      const resolvedLat = parsed.resolved_lat == null ? NaN : Number(parsed.resolved_lat);
+      const resolvedLng = parsed.resolved_lng == null ? NaN : Number(parsed.resolved_lng);
+      const point = Number.isFinite(resolvedLat) && Number.isFinite(resolvedLng)
+        ? { lat: resolvedLat, lng: resolvedLng }
+        : defaultCity.point;
+      const usedResolvedPoint = Number.isFinite(resolvedLat) && Number.isFinite(resolvedLng);
+      areaMetadata.city = parsed.city || defaultCity.name;
+      areaMetadata.location_source = usedResolvedPoint && parsed.location_source === "Device GPS" ? "Device GPS" : "City Default";
+      if (!address.value.trim()) address.value = parsed.city || defaultCity.name + " city center";
+      if (map) map.setView(point, 16, { animate: true });
+      placePin(point);
+      const savedParsed = parsedVoiceResult;
+      parsedVoiceResult = null;
+      confirmLocation(point, areaMetadata.location_source === "Device GPS" ? "gps" : "city-default");
+      parsedVoiceResult = savedParsed;
+    }
+
     function finishVoiceReview(parsed) {
       const locationClause = address.value ? " near " + address.value : "";
       const readyMessage = lockedLocation
-        ? "Ready to report " + (parsed.category || "this issue") + locationClause + ". Say Confirm to submit, say Change location to followed by a landmark to edit, or say Cancel."
-        : "I have the issue details, but need your location before submitting. Allow location access or confirm a map pin, then say Confirm.";
+        ? (parsed.reply_text || formatVoiceCopy("ready", { category: parsed.category || "this issue", area: locationClause, confirm: voiceCopy("confirm") }))
+        : voiceCopy("needLocation");
+      if (lockedLocation) {
+        submitButton.hidden = false;
+        submitButton.disabled = isProcessingPhoto;
+        if (submitStepHeading && typeof submitStepHeading.scrollIntoView === "function") {
+          submitStepHeading.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }
       setSpeechStatus(readyMessage, "success");
       if (lockedLocation) {
         refreshDuplicateCheck().then(function () {
@@ -249,33 +374,40 @@
       if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { if (onEnd) onEnd(); return; }
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(message);
-      utterance.lang = language ? language.code : "en-IN";
+      utterance.lang = language && VOICE_COPY[language.code] ? language.code : "en-IN";
+      const availableVoices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      const requestedLocale = utterance.lang.toLowerCase();
+      const primaryLocale = requestedLocale.split("-")[0];
+      utterance.voice = availableVoices.find(function (voice) { return voice.lang.toLowerCase() === requestedLocale; })
+        || availableVoices.find(function (voice) { return voice.lang.toLowerCase().split("-")[0] === primaryLocale; })
+        || null;
       if (onEnd) utterance.onend = onEnd;
-      window.speechSynthesis.speak(utterance);
+      try { window.speechSynthesis.speak(utterance); }
+      catch (error) { if (onEnd) onEnd(); }
     }
 
     function listenForFollowup(originalTranscript, turn) {
-      if (!Recognition) { setSpeechStatus("Voice input is unavailable. You can enter the missing detail manually.", "error"); return; }
+      if (!Recognition) { setSpeechStatus(voiceCopy("noVoice"), "error"); return; }
       const followup = new Recognition(); followup.lang = language.code; followup.continuous = false; followup.interimResults = false;
-      voiceConfirmStatus.hidden = false; voiceConfirmStatus.textContent = "Listening for the missing issue detail…";
+      voiceConfirmStatus.hidden = false; voiceConfirmStatus.textContent = voiceCopy("listening");
       followup.onresult = function (event) {
         const answer = event.results[0][0].transcript.trim();
         reportText.value = (originalTranscript + " " + answer).trim();
         parseVoiceTranscript(reportText.value, turn + 1);
       };
-      followup.onerror = function () { setSpeechStatus("I didn't catch that. Please repeat the issue or landmark.", "error"); };
-      try { followup.start(); } catch (error) { setSpeechStatus("Voice input could not restart. Please use the microphone button.", "error"); }
+      followup.onerror = function () { setSpeechStatus(voiceCopy("caught"), "error"); };
+      try { followup.start(); } catch (error) { setSpeechStatus(voiceCopy("noVoice"), "error"); }
     }
 
     function beginVoiceConfirmation() {
       if (!Recognition || !parsedVoice) return;
       const CommandRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       const command = new CommandRecognition(); command.lang = language.code; command.continuous = false; command.interimResults = false;
-      voiceConfirmStatus.hidden = false; voiceConfirmStatus.textContent = "Listening for 'Confirm'... (5 seconds)";
+      voiceConfirmStatus.hidden = false; voiceConfirmStatus.textContent = voiceCopy("listenConfirm");
       command.onresult = async function (event) {
         const spoken = event.results[0][0].transcript.trim();
-        const normalized = spoken.toLowerCase();
-        const locationChange = spoken.match(/change (?:location|landmark) to\s+(.+)/i);
+        const locationPattern = language && language.code === "ta-IN" ? /(?:இடத்தை மாற்று|மாற்று)\s+(.+)/ : language && language.code === "hi-IN" ? /(?:जगह बदलें|स्थान बदलें)\s+(.+)/ : language && language.code === "kn-IN" ? /(?:ಸ್ಥಳ ಬದಲಿಸಿ)\s+(.+)/ : language && language.code === "te-IN" ? /(?:స్థలం మార్చు)\s+(.+)/ : language && language.code === "ml-IN" ? /(?:സ്ഥലം മാറ്റുക)\s+(.+)/ : /change (?:location|landmark) to\s+(.+)/i;
+        const locationChange = spoken.match(locationPattern);
         if (locationChange) {
           address.value = locationChange[1].trim().replace(/[.!?]+$/, "");
           try {
@@ -284,24 +416,27 @@
               const resolved = await response.json();
               areaMetadata = { spoken_area: resolved.spoken_area || address.value, ward_or_zone: resolved.ward_or_zone || null, city: resolved.city || null, location_source: "Spoken Area Lock", municipal_portal_name: resolved.municipal_portal_name || null, municipal_portal_url: resolved.municipal_portal_url || null };
               address.value = areaMetadata.spoken_area;
-              const lat = Number(resolved.resolved_lat), lng = Number(resolved.resolved_lng);
-              if (Number.isFinite(lat) && Number.isFinite(lng)) { const point = { lat: lat, lng: lng }; if (map) map.setView(point, 16); placePin(point); const savedParsed = parsedVoiceResult; parsedVoiceResult = null; confirmLocation(point, "Spoken Area Lock"); parsedVoiceResult = savedParsed; }
+              const lat = resolved.resolved_lat == null ? NaN : Number(resolved.resolved_lat);
+              const lng = resolved.resolved_lng == null ? NaN : Number(resolved.resolved_lng);
+              if (Number.isFinite(lat) && Number.isFinite(lng)) { const point = { lat: lat, lng: lng }; if (map) map.setView(point, 16, { animate: true }); placePin(point); const savedParsed = parsedVoiceResult; parsedVoiceResult = null; confirmLocation(point, "Spoken Area Lock"); parsedVoiceResult = savedParsed; }
               else lockSpokenAreaWithoutCoordinates();
             }
           } catch (error) { areaMetadata.spoken_area = address.value; areaMetadata.location_source = "Spoken Area Lock"; lockSpokenAreaWithoutCoordinates(); }
-          voiceConfirmStatus.textContent = "Location updated. Confirming the report again.";
+          voiceConfirmStatus.textContent = voiceCopy("listening");
           duplicateVoiceOffered = false;
           refreshDuplicateCheck();
-          const recap = "Ready to report " + category.options[category.selectedIndex].text + " near " + address.value + ". Say Confirm to submit, say Change location to followed by a landmark, or say Cancel.";
+          const recap = formatVoiceCopy("ready", { category: category.options[category.selectedIndex].text, area: " near " + address.value, confirm: voiceCopy("confirm") });
           setSpeechStatus(recap, "success"); speak(recap, beginVoiceConfirmation); return;
         }
-        if (/\b(confirm|yes|submit)\b/.test(normalized)) { voiceConfirmStatus.textContent = "Confirmed. Submitting your report…"; submitButton.click(); }
-        else if (/cancel/i.test(spoken)) { voiceConfirmStatus.textContent = "Cancelled. You can edit the report and use Submit Complaint."; }
-        else voiceConfirmStatus.textContent = "I didn't hear Confirm or Cancel. You can edit and submit manually.";
+        const confirmPattern = language && language.code === "ta-IN" ? /(உறுதிப்படுத்து|சமர்ப்பி|ஆம்)/ : language && language.code === "hi-IN" ? /(पुष्टि|जमा|हाँ)/ : language && language.code === "kn-IN" ? /(ಖಚಿತಪಡಿಸಿ|ಸಲ್ಲಿಸಿ|ಹೌದು)/ : language && language.code === "te-IN" ? /(నిర్ధారించండి|సమర్పించు|అవును)/ : language && language.code === "ml-IN" ? /(സ്ഥിരീകരിക്കുക|സമർപ്പിക്കുക|അതെ)/ : /\b(confirm|yes|submit)\b/i;
+        const cancelPattern = language && language.code === "ta-IN" ? /(ரத்து|வேண்டாம்)/ : language && language.code === "hi-IN" ? /(रद्द|नहीं)/ : language && language.code === "kn-IN" ? /(ರದ್ದು|ಬೇಡ)/ : language && language.code === "te-IN" ? /(రద్దు|వద్దు)/ : language && language.code === "ml-IN" ? /(റദ്ദ്|വേണ്ട)/ : /\bcancel\b/i;
+        if (confirmPattern.test(spoken)) { voiceConfirmStatus.textContent = voiceCopy("confirmed"); submitButton.click(); }
+        else if (cancelPattern.test(spoken)) { voiceConfirmStatus.textContent = voiceCopy("cancelled"); }
+        else voiceConfirmStatus.textContent = voiceCopy("notHeard");
       };
-      command.onerror = function () { voiceConfirmStatus.textContent = "Voice confirmation unavailable. Use Submit Complaint when ready."; };
-      command.onend = function () { if (voiceConfirmStatus.textContent.indexOf("Listening") === 0) voiceConfirmStatus.textContent = "Listening ended. Use Submit Complaint when ready."; };
-      try { command.start(); window.setTimeout(function () { try { command.stop(); } catch (error) {} }, 5000); } catch (error) { voiceConfirmStatus.textContent = "Voice confirmation unavailable. Use Submit Complaint when ready."; }
+      command.onerror = function () { voiceConfirmStatus.textContent = voiceCopy("noVoice"); };
+      command.onend = function () { if (voiceConfirmStatus.textContent === voiceCopy("listenConfirm")) voiceConfirmStatus.textContent = voiceCopy("noVoice"); };
+      try { command.start(); window.setTimeout(function () { try { command.stop(); } catch (error) {} }, 5000); } catch (error) { voiceConfirmStatus.textContent = voiceCopy("noVoice"); }
     }
 
     function setSpeechStatus(message, state) {
@@ -349,17 +484,18 @@
       focusReportText();
     }
 
-    function makeRecognition() {
+    function makeRecognition(localeOverride) {
       if (!Recognition || !language) return null;
+      let switchingLocale = false;
       try {
         const speech = new Recognition();
-        speech.lang = language.code;
-        speech.continuous = true;
+        speech.lang = localeOverride || language.code || "en-IN";
+        speech.continuous = false;
         speech.interimResults = true;
         speech.onstart = function () {
           manuallyEdited = false;
           setListening(true);
-          setSpeechStatus("Listening…", "listening");
+          setSpeechStatus(voiceCopy("listening"), "listening");
         };
         speech.onresult = function (event) {
           let finalText = "";
@@ -369,11 +505,23 @@
             if (result.isFinal) finalText += result[0].transcript + " ";
             else interimText += result[0].transcript + " ";
           }
-          if (!manuallyEdited) reportText.value = (finalText + interimText).trim();
+          const visibleTranscript = (finalText + interimText).trim();
+          if (!manuallyEdited) reportText.value = visibleTranscript;
+          if (liveTranscript) {
+            liveTranscript.textContent = visibleTranscript;
+            liveTranscript.hidden = !visibleTranscript;
+          }
+          analyzeNextButton.disabled = visibleTranscript.length < 3;
           updateSubmitVisibility();
         };
         speech.onerror = function (event) {
           setListening(false);
+          if (event.error === "language-not-supported" && speech.lang !== "en-IN") {
+            switchingLocale = true;
+            setSpeechStatus("This browser does not support the selected speech locale. Retrying with English (India)…", "info");
+            startListening(false, "en-IN");
+            return;
+          }
           const messages = {
             "not-allowed": "Microphone permission was not granted. You can type your report below.",
             "service-not-allowed": "Speech recognition is blocked here. You can type your report below.",
@@ -382,34 +530,44 @@
             "audio-capture": "No microphone was found. You can type your report below.",
             "language-not-supported": "Voice input does not support this language here. You can type your report below."
           };
-          focusFallbackWithMessage(messages[event.error] || "Voice input stopped. Try again or type your report below.");
+          focusFallbackWithMessage(messages[event.error] || voiceCopy("noVoice"));
         };
         speech.onend = function () {
           setListening(false);
+          if (switchingLocale) return;
           if (reportText.value.trim()) parseVoiceTranscript(reportText.value.trim());
-          else if (status.dataset.state === "listening") setSpeechStatus("I didn't catch that clearly—please repeat the street name and issue.", "error");
+          else if (status.dataset.state === "listening") setSpeechStatus(voiceCopy("caught"), "error");
         };
         return speech;
       } catch (error) { return null; }
     }
 
-    function startListening(clearText) {
+    function startListening(clearText, localeOverride) {
       if (!language) return;
       if (!Recognition) {
-        focusFallbackWithMessage("Voice is not available in this browser. You can type your report below.");
+        focusFallbackWithMessage(voiceCopy("noVoice"));
         return;
       }
       if (clearText) reportText.value = "";
-      recognition = makeRecognition();
+      recognition = makeRecognition(localeOverride);
       if (!recognition) {
-        focusFallbackWithMessage("Voice could not start. You can type your report below.");
+        if (!localeOverride && language.code !== "en-IN") {
+          startListening(false, "en-IN");
+          return;
+        }
+        focusFallbackWithMessage("Voice could not start. You can type your report below or use Analyze & Next.");
         return;
       }
       try {
         recognition.start();
-        setSpeechStatus("Starting microphone…", "info");
+        setSpeechStatus(voiceCopy("starting"), "info");
       } catch (error) {
         setListening(false);
+        if (!localeOverride && recognition.lang !== "en-IN") {
+          setSpeechStatus("This browser rejected the selected speech locale. Retrying with English (India)…", "info");
+          startListening(false, "en-IN");
+          return;
+        }
         focusFallbackWithMessage("Voice could not start. Try again or type your report below.");
       }
     }
@@ -423,11 +581,8 @@
         return;
       }
       try {
-        map = window.L.map("report-map", { scrollWheelZoom: false }).setView(CHENNAI_START, 12);
-        window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          maxZoom: 19,
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        }).addTo(map);
+        map = window.L.map("report-map", { scrollWheelZoom: false }).setView(CHENNAI_START, 16);
+        if (window.OoruVoiceMaps) window.OoruVoiceMaps.addBaseLayers(map);
         map.on("click", function (event) {
           if (lockedLocation) return;
           placePin(event.latlng);
@@ -444,7 +599,13 @@
 
     function placePin(point) {
       selectedPoint = { lat: point.lat, lng: point.lng };
+      if (map) map.setView([point.lat, point.lng], 16, { animate: true });
       document.getElementById("coordinates-text").textContent = selectedPoint.lat.toFixed(5) + ", " + selectedPoint.lng.toFixed(5);
+      const googleMapsLink = document.getElementById("selected-pin-google-maps");
+      if (googleMapsLink) {
+        googleMapsLink.href = "https://www.google.com/maps?q=" + encodeURIComponent(selectedPoint.lat + "," + selectedPoint.lng);
+        googleMapsLink.hidden = false;
+      }
       document.getElementById("coordinates-row").hidden = false;
       if (!marker) {
         marker = window.L.marker(point, { draggable: true }).addTo(map);
@@ -680,7 +841,9 @@
       locationError.hidden = true;
       showLocationMessage(source === "gps"
         ? "Location active. Existing reports for this category were checked."
-        : "Manual location confirmed. Existing reports for this category were checked.", "success");
+        : source === "city-default"
+          ? "Using a city-center starting point. Review the map pin before submitting."
+          : "Manual location confirmed. Existing reports for this category were checked.", "success");
       refreshDuplicateCheck();
       updatePrerequisites();
       updateSubmitVisibility();
@@ -1213,6 +1376,10 @@
     const savedLanguage = window.OoruVoice && window.OoruVoice.getSelectedLanguage ? window.OoruVoice.getSelectedLanguage() : null;
     selectLanguage(LANGUAGES.find(function (item) { return savedLanguage && item.code === savedLanguage.code; }) || LANGUAGES[0]);
     startButton.addEventListener("click", function () { startListening(false); });
+    analyzeNextButton.addEventListener("click", function () {
+      const transcript = reportText.value.trim();
+      if (transcript) parseVoiceTranscript(transcript, 0);
+    });
     stopButton.addEventListener("click", function () {
       if (!recognition || !isListening) return;
       setListening(false);
@@ -1225,7 +1392,15 @@
     });
     reportText.addEventListener("input", function () {
       manuallyEdited = true;
+      analyzeNextButton.disabled = reportText.value.trim().length < 3;
       updateSubmitVisibility();
+    });
+    reportText.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        const transcript = reportText.value.trim();
+        if (transcript.length >= 3) parseVoiceTranscript(transcript, 0);
+      }
     });
     category.addEventListener("change", function () {
       duplicateVoiceOffered = false;
@@ -1247,6 +1422,25 @@
         }
       }
       updateSubmitVisibility();
+    });
+    address.addEventListener("change", async function () {
+      const query = address.value.trim();
+      if (!query || lockedLocation || !map) return;
+      const version = ++addressResolveVersion;
+      try {
+        const response = await fetch(API_BASE_URL + "/api/ai/resolve-area", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ spoken_area: query })
+        });
+        if (!response.ok || version !== addressResolveVersion) return;
+        const resolved = await response.json();
+        const lat = resolved.resolved_lat == null ? NaN : Number(resolved.resolved_lat);
+        const lng = resolved.resolved_lng == null ? NaN : Number(resolved.resolved_lng);
+        if (Number.isFinite(lat) && Number.isFinite(lng) && !lockedLocation) {
+          map.setView([lat, lng], 16, { animate: true });
+          placePin({ lat: lat, lng: lng });
+        }
+      } catch (error) { /* Keep manual pin placement available when geocoding is offline. */ }
     });
 
     if (editAreaButton) editAreaButton.addEventListener("click", function () {
@@ -1277,7 +1471,7 @@
         deviceGPSPoint = point;
         areaMetadata = { spoken_area: null, ward_or_zone: null, city: null, location_source: "Device GPS", municipal_portal_name: null, municipal_portal_url: null };
         renderAreaLock();
-        if (map) map.setView(point, 17);
+        if (map) map.setView(point, 16, { animate: true });
         placePin(point);
         confirmLocation(point, "gps");
       }, function (error) {

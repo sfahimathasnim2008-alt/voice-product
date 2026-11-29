@@ -31,7 +31,7 @@
       <section class="report-heading" aria-labelledby="report-title">
         <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Community report</p>
         <h1 class="report-title" id="report-title">Report a local problem</h1>
-        <p class="report-intro">Choose the language you want to use. Then speak or type, select a category, and lock the location.</p>
+        <p class="report-intro">Choose your language, then speak or type the issue and landmark. Review the detected category and location before submitting.</p>
       </section>
 
       <section class="language-picker-card" aria-labelledby="language-picker-title">
@@ -53,7 +53,7 @@
           <div class="report-section-heading">
             <p class="panel-kicker">Step 1</p>
             <h2 id="category-title">Select Problem Category</h2>
-            <p>Choose the type of issue first so nearby reports can be checked accurately.</p>
+            <p>OoruVoice detects a category from your description. Review or change it before submitting.</p>
           </div>
           <label for="report-category">Problem Category</label>
           <select id="report-category" required>
@@ -70,7 +70,7 @@
           <div class="report-section-heading location-heading">
             <p class="panel-kicker">Step 2</p>
             <h2>Turn On Location &amp; Check for Existing Complaints</h2>
-            <p>Allow location access when your browser asks. You can also place the pin and confirm the address manually.</p>
+            <p>Spoken areas are resolved automatically. You can also use GPS or place a pin and confirm the address manually.</p>
           </div>
           <div class="location-tools">
             <button class="button button-primary location-button" id="use-location" type="button">Turn On Location</button>
@@ -81,7 +81,7 @@
             <div id="report-map" class="report-map" role="application" aria-label="Map centered on Chennai. Click to place a pin and drag to adjust it."></div>
             <p class="map-load-error" id="map-load-error" role="status" hidden>The map could not load. Check your connection and reload the page.</p>
           </div>
-          <div class="coordinates-row" id="coordinates-row" hidden><span class="pin-status-dot" aria-hidden="true"></span><span>Selected pin: <strong id="coordinates-text"></strong></span></div>
+          <div class="coordinates-row" id="coordinates-row" hidden><span class="pin-status-dot" aria-hidden="true"></span><span>Selected pin: <strong id="coordinates-text"></strong></span><a id="selected-pin-google-maps" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" hidden>Open in Google Maps ↗</a></div>
           <label for="report-address">Street, area, or nearby landmark</label>
           <p class="address-guidance">If location access is unavailable, enter a clear street or landmark and place the map pin manually. We do not guess an address.</p>
           <textarea id="report-address" rows="2" maxlength="300" placeholder="Street or area, plus a nearby landmark"></textarea>
@@ -120,14 +120,16 @@
           <div class="report-text-field">
             <label for="report-text">Your report (speak or type here)</label>
             <textarea id="report-text" rows="5" maxlength="2000" placeholder="For example: There is a pothole near the bus stop."></textarea>
+            <p class="field-hint transcript-live-preview" id="transcript-live-preview" role="status" aria-live="polite" hidden></p>
             <p class="field-hint">You can edit the speech transcription. Up to 2,000 characters.</p>
+            <button class="button button-secondary" id="analyze-next-step" type="button" disabled>Analyze &amp; Next</button>
           </div>
           <section id="spoken-area-lock" class="spoken-area-lock" hidden aria-live="polite">
             <div><strong>Complaint Area Locked:</strong> <span id="spoken-area-lock-text"></span> <span class="spoken-area-source">(Detected from Voice)</span></div>
             <div class="spoken-area-actions"><a id="spoken-area-portal" href="#" target="_blank" rel="noopener" hidden>Matched municipal portal</a><button id="edit-spoken-area" class="button button-secondary" type="button">Edit Area</button></div>
           </section>
           <p class="submit-error" id="submit-error" role="alert" hidden></p>
-          <div class="submit-step-heading"><p class="panel-kicker">Step 4</p><h2>Submit Complaint</h2></div>
+          <div class="submit-step-heading" id="submit-step-heading"><p class="panel-kicker">Step 4</p><h2>Review / Confirm &amp; Submit</h2></div>
           <p class="report-honesty-note">Submit Complaint sends your name, contact details, report, and confirmed location to the OoruVoice backend to prepare the portal form. It is submitted only if you approve on the next screen. Use real personal details only with a parent or guardian's help.</p>
           <button class="button button-primary submit-complaint-button" id="submit-complaint" type="button" hidden>Submit Complaint</button>
         </section>
